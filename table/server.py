@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import io
 import json
@@ -76,6 +77,11 @@ class Device:
     async def send(self, message: dict) -> None:
         with contextlib.suppress(ConnectionError):  # it has just disconnected
             await self.socket.send_str(json.dumps(message))
+
+
+def page_version() -> str:
+    """Changes whenever any file sent to browsers changes."""
+    return hashlib.sha256(b"".join((PUBLIC / name).read_bytes() for name, _ in PAGES.values())).hexdigest()[:12]
 
 
 def same_site(request: web.Request) -> bool:
@@ -151,7 +157,8 @@ class TableServer:
 
     async def page(self, request: web.Request) -> web.Response:
         name, kind = PAGES[request.path]
-        return web.Response(text=(PUBLIC / name).read_text("utf-8"), content_type=kind, charset="utf-8", headers=HEADERS)
+        text = (PUBLIC / name).read_text("utf-8").replace("PAGE_VERSION", page_version())
+        return web.Response(text=text, content_type=kind, charset="utf-8", headers=HEADERS)
 
     async def page_error(self, request: web.Request) -> web.Response:
         """A browser page hit a JavaScript error. Show it here, where it can be seen."""
@@ -168,6 +175,7 @@ class TableServer:
         socket = web.WebSocketResponse(heartbeat=10, max_msg_size=4096)
         await socket.prepare(request)
         device = Device(socket, self.message_limit)
+        await device.send({"t": "version", "version": page_version()})  # an outdated page reloads itself
         self.devices.add(device)
         updates = asyncio.create_task(self._keep_updated(device))
         try:

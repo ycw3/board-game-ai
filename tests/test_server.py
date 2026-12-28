@@ -331,6 +331,15 @@ async def test_a_rules_crash_is_cancelled_and_explained(table):
 
 
 @with_table()
+async def test_pages_are_told_when_they_are_out_of_date(table):
+    async with table.http.get(f"http://localhost:{table.server.port}/") as response:
+        page = await response.text()
+    ann = await table.device({"t": "hello", "role": "player", "key": None})
+    version = (await until(lambda: ann.got("version"), "the version"))[0]["version"]
+    assert ann.inbox[0]["t"] == "version" and f'data-version="{version}"' in page
+
+
+@with_table()
 async def test_browser_errors_reach_the_terminal(table):
     site = f"http://localhost:{table.server.port}/page-error"
     await table.http.post(site, data="/: x is not defined\n (phone.js, line 3)")

@@ -82,7 +82,7 @@ The terminal running the table shows every move, and a full traceback if anythin
 - **Pause inside a game:** put `breakpoint()` in the game file and run the check above.
 - **Start over:** stop the table and delete the `data` folder.
 
-Restart the table after editing anything in `table/`. Changes in `public/` need only a page refresh. A game file is read again when it's loaded.
+Restart the table after editing anything in `table/`. Open pages reload themselves if they're out of date when they reconnect, and changes in `public/` need only a page refresh. A game file is read again when it's loaded.
 
 ## How it works
 
