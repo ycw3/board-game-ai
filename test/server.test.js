@@ -165,22 +165,29 @@ test('Claude can change the live game, all or nothing, and undo it', async t => 
   assert.ok(!JSON.stringify(ann.inbox).includes('Just for Ben'))
 })
 
-test('rules can be changed mid-game, and broken games never reach the table', async t => {
-  const b = await table(t, { checkMs: 4000 })
+test('rules can be changed mid-game', async t => {
+  const b = await table(t)
   await b.player('Ann')
   await b.player('Ben')
   await b.host('start_game', { players: ['Ann', 'Ben'] })
   const hand = b.app.room.state.zones['hand:Ann'].items.map(c => c.id)
   const file = path.join(b.gamesDir, 'uno.js')
-  const write = (to, text) => { writeFileSync(to, text); utimesSync(to, new Date(), new Date(Date.now() + 5000)) }
   const source = readFileSync(file, 'utf8')
-  write(file, source.replace("label: 'Draw a card'", "label: 'Draw a card (new rules)'"))
+  writeFileSync(file, source.replace("label: 'Draw a card'", "label: 'Draw a card (new rules)'"))
+  utimesSync(file, new Date(), new Date(Date.now() + 5000))
   assert.equal((await b.host('load_game', { id: 'uno', keep_state: true })).loaded, true)
   assert.deepEqual(b.app.room.state.zones['hand:Ann'].items.map(c => c.id), hand)
   assert.ok(b.app.room.snapshot('Ann').view.moves.some(m => m.label.includes('new rules')))
-  write(file, source.replace("h.move(hand(p), 'discard', move.item)", "h.move(hand(p), 'deck', move.item)"))
-  write(path.join(b.gamesDir, 'loop.js'), "export default { meta: { name: 'Loop', min: 1, max: 1, rules: ['x'] }, setup() { for (;;); }, moves: () => [], apply() {}, over: () => null }")
-  write(path.join(b.gamesDir, 'typo.js'), 'export default {')
+})
+
+test('broken games never reach the table', async t => {
+  // A short limit, so the endless loop is caught quickly.
+  const b = await table(t, { checkMs: 4000 })
+  await b.player('Ann')
+  await b.player('Ben')
+  await b.host('start_game')
+  writeFileSync(path.join(b.gamesDir, 'loop.js'), "export default { meta: { name: 'Loop', min: 1, max: 1, rules: ['x'] }, setup() { for (;;); }, moves: () => [], apply() {}, over: () => null }")
+  writeFileSync(path.join(b.gamesDir, 'typo.js'), 'export default {')
   const reports = await Promise.all(['loop', 'typo'].map(id => b.host('load_game', { id })))
   assert.deepEqual(reports.map(r => r.loaded), [false, false])
   assert.match(reports[0].report.problems[0].problem, /endless loop/)

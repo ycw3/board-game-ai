@@ -1,5 +1,6 @@
 // The game server. Phones and the big screen connect to the public port.
 // Claude’s controls are on a second port that only this computer can reach, and need a token.
+import './node-version.js'
 import http from 'node:http'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomBytes, timingSafeEqual } from 'node:crypto'

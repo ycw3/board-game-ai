@@ -1,4 +1,5 @@
 // Connects Claude Code to the running table. Claude Code starts this file itself (see .mcp.json).
+import './node-version.js'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

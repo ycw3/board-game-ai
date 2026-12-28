@@ -4,7 +4,7 @@ A shared board for playing games together in one room. The big screen shows the 
 
 ## Set up
 
-You need [Node.js](https://nodejs.org) 20 or newer, and [Claude Code](https://code.claude.com/docs) if you want Claude to host.
+You need [Node.js](https://nodejs.org) 20 or newer (check with `node -v`), and [Claude Code](https://code.claude.com/docs) if you want Claude to host.
 
 ```bash
 npm install
