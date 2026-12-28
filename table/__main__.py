@@ -11,6 +11,7 @@ import signal
 import sys
 
 try:
+    from .engine import TableError
     from .server import TableServer
 except ModuleNotFoundError as error:
     sys.exit(f"The {error.name} library is missing. Activate your virtual environment, then run: pip install -r requirements.txt")
@@ -29,6 +30,8 @@ async def run(options: argparse.Namespace) -> None:
             print(f"If phones can’t connect, try: {'  '.join(server.other_urls)}")
         print("\nPhones must be on the same network as this computer. Press Ctrl+C to stop; the game is saved.\n", flush=True)
         await stopping.wait()
+    except TableError as error:
+        sys.exit(str(error))
     except OSError as error:
         if error.errno != errno.EADDRINUSE:
             raise

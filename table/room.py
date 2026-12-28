@@ -66,7 +66,8 @@ class Room:
 
     # ---- saving ----
 
-    def restore(self, default_game: str) -> None:
+    def restore(self) -> None:
+        """Bring back the last game, or load the first one on the menu."""
         try:
             saved = json.loads(self.save_file.read_text("utf-8"))
         except FileNotFoundError:
@@ -88,7 +89,16 @@ class Room:
                 return
             except Exception as error:
                 self.report(f"Couldn’t bring back the last game: {where(error, self._path(saved.get('game_id')))}", error)
-        self.install(default_game)
+        self._install_first()
+
+    def _install_first(self) -> None:
+        choices = [g["id"] for g in self.menu()]
+        for game_id in choices + [g for g in self.games() if g not in choices]:
+            try:
+                return self.install(game_id)
+            except TableError as error:
+                self.report(str(error))
+        raise TableError(f"There are no games that work in {self.games_dir}. Add at least one game file.")
 
     def save(self) -> None:
         if self._save_timer:
@@ -380,7 +390,7 @@ class Room:
 
     def _copy_to_edit(self) -> State:
         if self.state is None:
-            raise TableError("Start a game first. For an empty table, load “freeform” and start it.")
+            raise TableError("Start a game first.")
         return copy.deepcopy(self.state)
 
     def edit(self, changes: list) -> list[str]:

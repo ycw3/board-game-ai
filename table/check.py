@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import random
 import sys
@@ -207,8 +208,25 @@ def _check_secrets(state: State, options, shown, at, note) -> None:
                         note("A player’s move list names a piece they can’t see", **at, id=piece.id)
 
 
+def outside_imports(path: Path) -> list[str]:
+    """What a game file needs besides Python itself and table.engine.
+
+    There should be nothing, so that any game can be copied somewhere else as a single file.
+    """
+    names = []
+    for part in ast.walk(ast.parse(path.read_text("utf-8"), str(path))):
+        if isinstance(part, ast.Import):
+            names += [a.name for a in part.names]
+        elif isinstance(part, ast.ImportFrom):
+            module = "." * part.level + (part.module or "")
+            names += [f"{module}.{a.name}" for a in part.names] if module == "table" else [module]
+    return [n for n in names if n != "table.engine" and n.split(".")[0] not in sys.stdlib_module_names]
+
+
 def check_file(path: Path) -> Report:
     try:
+        if outside := outside_imports(path):
+            return Report(problems=[{"problem": f"The file imports {', '.join(outside)}. A game must work as a single file, using only Python’s standard library and table.engine"}])
         game = load_game(path)
     except Exception as error:
         return Report(problems=[{"problem": f"The file doesn’t load: {where(error, path)}", "example": {"traceback": traceback.format_exc()}}])

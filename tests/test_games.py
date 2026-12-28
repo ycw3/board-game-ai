@@ -90,6 +90,26 @@ def test_problems_point_at_the_line_in_the_game_file(tmp_path):
     assert "SyntaxError: invalid syntax (typo.py, line 2)" in check_file(file).problems[0]["problem"]
 
 
+@pytest.mark.parametrize("line", ["from games.uno import make_deck", "import games.uno", "from . import uno", "import numpy", "from table import room", "from table.room import Room"])
+def test_a_game_must_work_as_a_single_file(tmp_path, line):
+    file = tmp_path / "copy.py"
+    file.write_text((GAMES / "connect_four.py").read_text() + f"\n\ndef later():\n    {line}\n")
+    assert "must work as a single file" in check_file(file).problems[0]["problem"]
+
+
+def test_a_game_may_use_the_standard_library(tmp_path):
+    file = tmp_path / "copy.py"
+    file.write_text("import itertools\nfrom collections import Counter\nfrom table import engine\n" + (GAMES / "connect_four.py").read_text())
+    assert check_file(file).ok
+
+
+def test_the_framework_never_names_a_game():
+    root = GAMES.parent
+    code = "\n".join(p.read_text() for folder in ("table", "public") for p in (root / folder).iterdir() if p.is_file())
+    code = code.replace("games/uno.py", "").replace("(uno.py, line 84, in apply)", "")  # examples in help text
+    assert [p.stem for p in GAMES.glob("*.py") if p.stem in code] == []
+
+
 def test_wrong_field_values_are_caught_early():
     for make in (lambda: Zone(see="onwer"), lambda: Zone(layout="pile"), lambda: Zone(at=[1, 2]), lambda: Piece("a", shape="hex")):
         with pytest.raises(ValueError):

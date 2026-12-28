@@ -108,7 +108,7 @@ class TableServer:
         self.runners: list[web.AppRunner] = []
 
     async def start(self) -> None:
-        self.room.restore("uno")
+        self.room.restore()
 
         site = web.Application()
         for path in PAGES:

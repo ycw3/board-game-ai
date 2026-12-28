@@ -44,6 +44,18 @@ To have Claude host, open a second terminal in this folder, run `claude`, and ap
 
 The table keeps running if you close Claude. The game is saved, so restarting the table picks up where you left off.
 
+## Your games
+
+Every game is a single file in `games/` that needs nothing else but the framework:
+
+- **Add a game:** copy its file into `games/`. It appears on phones without a restart.
+- **Share or back up a game:** copy its file out, or commit just that file to any repository.
+- **Check a game:** `python -m table.check games/<id>.py`
+
+A game file is Python code that runs on your computer, so only add ones you trust.
+
+Claude is told to create and change files in `games/` only. If it tries to edit the framework, Claude Code asks you first. Those rules are in `CLAUDE.md` and `.claude/settings.json`.
+
 ## If phones can't connect
 
 - **Same network:** the phones and this computer must be on the same Wi-Fi.

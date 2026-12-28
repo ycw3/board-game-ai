@@ -13,6 +13,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 
 from table.address import addresses, rank
+from table.engine import TableError
 from table.server import TableServer
 
 ROOT = Path(__file__).parent.parent
@@ -29,6 +30,7 @@ def with_table(**settings):
                 async with aiohttp.ClientSession() as http:
                     table = Table(tmp_path, http, settings)
                     await table.open()
+                    table.room.install("uno")  # most tests start from Uno
                     try:
                         await test(table)
                     finally:
@@ -197,7 +199,7 @@ async def test_a_damaged_save_starts_fresh(table):
     await table.server.stop()
     (table.folder / "data" / "saved_game.json").write_text('{"game_id": "uno", "seats": 5}')
     await table.open()
-    assert (table.room.game_id, table.room.seats, table.room.phase) == ("uno", [], "lobby")
+    assert (table.room.game_id, table.room.seats, table.room.phase) == (table.room.menu()[0]["id"], [], "lobby")
     assert "Couldn’t bring back" in table.room.problems[0]
 
 
@@ -427,6 +429,29 @@ async def test_undo_from_a_phone_is_only_for_solo_games(table):
     await ben.send({"t": "undo"})
     await until(lambda: ben.got("error"), "a refusal for someone watching")
     assert len(table.room.history) == 1
+
+
+@with_table()
+async def test_games_can_be_added_and_removed_as_single_files(table):
+    ann = await table.player("Ann")
+    mine = (table.games / "peg_solitaire.py").read_text().replace('NAME = "Peg Solitaire"', 'NAME = "My Pegs"')
+    for file in table.games.glob("*.py"):
+        file.unlink()
+    (table.games / "my_pegs.py").write_text(mine)
+    assert [g["name"] for g in table.room.menu()] == ["My Pegs"]  # no restart needed
+    await ann.send({"t": "pick", "id": "my_pegs"})
+    await until(lambda: ann.view["game"]["name"] == "My Pegs", "the added game")
+
+    # The framework needs no particular game: it starts with whatever is there.
+    await table.server.stop()
+    (table.folder / "data" / "saved_game.json").unlink()
+    await table.open()
+    assert table.room.game_id == "my_pegs"
+    await table.server.stop()
+    (table.games / "my_pegs.py").unlink()
+    (table.folder / "data" / "saved_game.json").unlink()
+    with pytest.raises(TableError, match="no games that work"):
+        await table.open()
 
 
 @with_table()

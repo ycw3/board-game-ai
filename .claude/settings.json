@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/table/**)",
+      "Edit(/public/**)",
+      "Edit(/tests/**)",
+      "Edit(/docs/**)",
+      "Edit(/.claude/**)",
+      "Edit(/.mcp.json)",
+      "Edit(/.gitignore)",
+      "Edit(/requirements.txt)",
+      "Edit(/README.md)",
+      "Edit(/CLAUDE.md)"
+    ]
+  }
+}

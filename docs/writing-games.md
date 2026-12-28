@@ -1,6 +1,8 @@
 # Writing a game
 
-A game is one Python file, `games/<id>.py`, that describes its pieces and rules. Use lowercase letters, numbers and underscores for the id. The server handles shuffling, turns, hidden cards, undo, saving and drawing.
+A game is one Python file, `games/<id>.py`, that describes its pieces and rules. It must work on its own, so you can copy it to another repository: import only `table.engine` and Python’s standard library, and don’t share code between games. The check enforces this.
+
+Writing a game never requires changing anything outside `games/`. Use lowercase letters, numbers and underscores for the id. The server handles shuffling, turns, hidden cards, undo, saving and drawing.
 
 ## A complete example
 
@@ -111,6 +113,6 @@ Set `MIN_PLAYERS` and `MAX_PLAYERS` to 1. Return `[]` from `winners` when the pl
 python -m table.check games/<id>.py
 ```
 
-Bots play up to 200 games and report crashes with their line number, dead ends, games that never end, lost pieces and leaked ids. They can't tell whether the rules are right, or whether a message gives away a card in words, so check those yourself. In games that are hard to survive, random bots lose early and may never reach the end, so add a test that does.
+Bots play up to 200 games and report crashes with their line number, dead ends, games that never end, lost pieces and leaked ids. They can't tell whether the rules are right, or whether a message gives away a card in words, so check those yourself. In games that are hard to survive, random bots lose early and may never reach the end, so play one through yourself before relying on it.
 
 Pieces can't be created or destroyed during play. Put spare ones in a supply zone and move them.
