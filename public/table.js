@@ -27,13 +27,13 @@ function render(m) {
   }
   $('url').textContent = m.join.url.replace(/^http:\/\//, '')
 
-  $('info').hidden = !view?.info.text
-  $('infoText').textContent = view?.info.text ?? ''
-  $('swatch').hidden = !view?.info.fill
-  if (view?.info.fill) $('swatch').style.background = view.info.fill
+  $('info').hidden = !view?.status.text
+  $('infoText').textContent = view?.status.text ?? ''
+  $('swatch').hidden = !view?.status.fill
+  if (view?.status.fill) $('swatch').style.background = view.status.fill
   $('log').textContent = view?.log.at(-1) ?? ''
 
-  const scores = view?.info.scores ?? {}
+  const scores = view?.status.scores ?? {}
   $('players').replaceChildren(...players.map(p => html('li', { className: [p.turn && 'turn', !p.online && 'away'].filter(Boolean).join(' ') },
     html('b', { textContent: p.name }),
     html('span', { textContent: [
@@ -50,5 +50,5 @@ function render(m) {
   }
   drawBoard($('board'), view, m.highlight)
   $('winner').hidden = phase !== 'over'
-  if (phase === 'over') $('winner').replaceChildren(html('b', { textContent: winnersText(view.over) }), html('span', { textContent: 'Tap Play again on any phone.' }))
+  if (phase === 'over') $('winner').replaceChildren(html('b', { textContent: winnersText(view.winners) }), html('span', { textContent: 'Tap Play again on any phone.' }))
 }

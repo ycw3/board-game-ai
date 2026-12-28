@@ -55,13 +55,13 @@ $('join').onsubmit = e => {
 
 function hand(name, z, moves) {
   const box = html('div', { className: 'hand' })
-  for (const p of z.items ?? []) {
-    const mine = moves.filter(m => m.item === p.id)
+  for (const p of z.pieces ?? []) {
+    const mine = moves.filter(m => m.piece === p.id)
     const [w, h] = p.shape === 'disc' || p.shape === 'tile' ? [88, 88] : [88, 127]
     const label = p.label ?? p.text ?? 'piece'
     const b = html('button', { type: 'button', className: 'held', disabled: waiting || !mine.length, onclick: () => (mine.length === 1 ? ask({ t: 'move', id: mine[0].id }) : choose(label, mine)) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
     b.setAttribute('aria-label', mine.length ? label : `${label}, can’t be played now`)
-    if (last.highlight?.items.includes(p.id)) b.classList.add('lit')
+    if (last.highlight?.pieces.includes(p.id)) b.classList.add('lit')
     box.append(b)
   }
   return html('div', {}, html('h2', { textContent: `${z.label ?? name} (${z.count})` }), box)
@@ -75,7 +75,7 @@ function render(m) {
   $('join').hidden = true
   $('seat').hidden = false
   $('me').textContent = me
-  $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? winnersText(view.over) : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
+  $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? winnersText(view.winners) : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
   document.body.classList.toggle('turn', turn)
   if (turn && !wasTurn) try { navigator.vibrate?.(80) } catch { /* not supported */ }
   wasTurn = turn
@@ -95,16 +95,16 @@ function render(m) {
     $('actions').replaceChildren(b)
     return
   }
-  $('info').hidden = !view.info.text
-  $('infoText').textContent = view.info.text ?? ''
-  $('swatch').hidden = !view.info.fill
-  if (view.info.fill) $('swatch').style.background = view.info.fill
+  $('info').hidden = !view.status.text
+  $('infoText').textContent = view.status.text ?? ''
+  $('swatch').hidden = !view.status.fill
+  if (view.status.fill) $('swatch').style.background = view.status.fill
   drawBoard($('board'), view, m.highlight)
   $('log').textContent = player?.playing ? view.log.at(-1) ?? '' : 'You’re watching this one. You’ll be in the next game.'
   const held = Object.entries(view.zones).filter(([, z]) => z.owner === me && !z.at)
   $('hands').replaceChildren(...held.map(([n, z]) => hand(n, z, view.moves)))
-  const shown = new Set(held.flatMap(([, z]) => (z.items ?? []).map(p => p.id)))
-  const rest = view.moves.filter(v => !shown.has(v.item))
+  const shown = new Set(held.flatMap(([, z]) => (z.pieces ?? []).map(p => p.id)))
+  const rest = view.moves.filter(v => !shown.has(v.piece))
   if (phase === 'over') {
     const b = start('Play again')
     b.disabled ||= ready < game.min

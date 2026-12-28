@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "table": { "command": "node", "args": ["src/bridge.js"] }
+    "table": { "command": ".venv/bin/python", "args": ["-m", "table.bridge"] }
   }
 }

@@ -4,25 +4,27 @@ A shared board for playing games together in one room. The big screen shows the 
 
 ## Set up
 
-You need [Node.js](https://nodejs.org) 20 or newer (check with `node -v`), and [Claude Code](https://code.claude.com/docs) if you want Claude to host.
+You need Python 3.11 or newer (check with `python3 --version`), and [Claude Code](https://code.claude.com/docs) if you want Claude to host.
 
 ```bash
-npm install
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ## Play
 
-1. Start the table:
+1. Start the table, with the virtual environment active:
 
    ```bash
-   npm start
+   python -m table
    ```
 
 2. Open `http://localhost:3000/table` on the big screen.
 3. Scan the QR code with each phone and enter a name. Phones need no app or account.
 4. Tap **Start** on any phone. Uno is loaded the first time.
 
-To have Claude host, open a second terminal in this folder, run `claude`, and approve the `table` server when asked. Then talk to it:
+To have Claude host, open a second terminal in this folder, run `claude`, and approve the `table` server when asked. Claude looks for the virtual environment in `.venv`, so if yours is somewhere else, change the path in `.mcp.json`. Then talk to it:
 
 - "Let's play Connect Four"
 - "Undo that, and give Sam two more cards"
@@ -34,27 +36,42 @@ The table keeps running if you close Claude. The game is saved, so restarting th
 ## If phones can't connect
 
 - **Same network:** the phones and this computer must be on the same Wi-Fi.
-- **Firewall:** allow Node to accept incoming connections if your computer asks.
+- **Firewall:** allow Python to accept incoming connections if your computer asks.
 - **Campus, office or guest Wi-Fi:** these often block devices from reaching each other. Connect everything to one phone's hotspot instead.
 - **Wrong address:** if the QR code shows a VPN or virtual address, use one of the others printed at startup, like this:
 
   ```bash
-  BOARD_URL=http://192.168.1.20:3000 npm start
+  python -m table --url http://192.168.1.20:3000
   ```
 
-To use another port, set `PORT`, for example `PORT=4000 npm start`.
+To use another port, add `--port 4000`.
+
+## Debugging
+
+The terminal running the table shows every move, and a full traceback if anything breaks.
+
+- **A game breaks:** the message names the line, such as `KeyError: 'turn' (uno.py, line 84, in apply)`. The move is cancelled, so the game carries on.
+- **Test a game without phones:** `python -m table.check games/uno.py`
+- **See every message** from phones and from Claude: `python -m table --debug`
+- **A page misbehaves:** errors in the browser pages show up in the terminal too, as `Error in a browser page: ...`
+- **Pause inside a game:** put `breakpoint()` in the game file and run the check above.
+- **Start over:** stop the table and delete the `data` folder.
+
+Restart the table after editing anything in `table/`. Changes in `public/` need only a page refresh. A game file is read again when it's loaded.
 
 ## How it works
 
-- `src/server.js` serves the pages and keeps a live connection to every device.
-- `src/room.js` holds the only copy of the game: seats, undo history and saving.
-- `src/kernel.js` runs the rules and decides what each device may see. Hidden cards are never sent to the wrong phone.
-- `src/check.js` has bots play a game many times to catch crashes, dead ends, lost pieces and leaked cards.
-- `src/host-tools.js` and `src/bridge.js` are Claude's controls. They only work from this computer.
-- `games/` has one file per game. See [docs/writing-games.md](docs/writing-games.md).
+| File | What it does |
+| --- | --- |
+| `table/engine.py` | Runs the rules and decides what each device may see. Hidden cards are never sent to the wrong phone |
+| `table/room.py` | Holds the only copy of the game: seats, undo history and saving |
+| `table/server.py` | Serves the pages and keeps a live connection to every device |
+| `table/check.py` | Has bots play a game many times to catch crashes, dead ends, lost pieces and leaked cards |
+| `table/host_tools.py`, `table/changes.py` | Claude's controls, one function or class each |
+| `table/bridge.py` | Connects Claude Code to those controls. They only work from this computer |
+| `games/` | One file per game. See [docs/writing-games.md](docs/writing-games.md) |
+| `public/` | The big-screen and phone pages. These are JavaScript, because browsers run nothing else, but they only draw what the server sends |
 
 Anyone on the same network can join the table or open the big-screen page, so use a network you trust.
 
-```bash
-npm test
-```
+Run the tests with `pytest`.

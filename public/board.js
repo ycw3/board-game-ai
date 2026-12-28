@@ -48,8 +48,8 @@ export function drawPiece(p, w, h) {
 
 // Where each visible piece of a zone goes: [piece, x, y, w, h]
 function place(z) {
-  const { x, y, w, h } = z.at
-  const items = z.items ?? []
+  const [x, y, w, h] = z.at
+  const items = z.pieces ?? []
   const [iw, ih] = natural(items[0])
   if (z.layout === 'up') {
     const size = Math.min(w, h / (z.slots ?? Math.max(1, items.length)))
@@ -75,20 +75,20 @@ export function drawBoard(svg, view, highlight) {
   const layers = (svg._layers ??= Object.fromEntries(['under', 'zones', 'items', 'over'].map(k => [k, svg.appendChild(el('g'))])))
   const pieces = (svg._pieces ??= new Map())
   const zones = [], under = [], over = [], spots = []
-  const lit = new Set(highlight?.items)
+  const lit = new Set(highlight?.pieces)
   const ring = (x, y, w, h, r = 16) => el('rect', { class: 'ring', x: x - 9, y: y - 9, width: w + 18, height: h + 18, rx: r })
 
   for (const [id, a] of Object.entries(view.art)) (a.over ? over : under).push(el('image', { href: picture(a.svg), x: a.x, y: a.y, width: a.w, height: a.h, 'data-id': id }))
 
   for (const [name, z] of Object.entries(view.zones)) {
     if (!z.at) continue
-    const { x, y, w, h } = z.at
+    const [x, y, w, h] = z.at
     if (z.slots) {
       zones.push(el('rect', { x, y, width: w + 1, height: h, fill: z.fill ?? '#00000030' }))
       const size = Math.min(w, h / z.slots)
       for (let i = 0; i < z.slots; i++) zones.push(el('circle', { cx: x + w / 2, cy: y + h - (i + 0.5) * size, r: size * 0.41, fill: '#00000066' }))
     } else if (!z.count || z.fill) zones.push(el('rect', { x, y, width: w, height: h, rx: 18, fill: z.fill ?? '#00000022', stroke: '#ffffff55', 'stroke-width': 3, 'stroke-dasharray': z.fill ? null : '10 10' }))
-    if (!z.items && z.count) {
+    if (!z.pieces && z.count) {
       const [a, b] = SIZE.card
       const k = Math.min(w / a, h / b)
       for (let i = Math.min(2, z.count - 1); i >= 0; i--) {
@@ -97,7 +97,7 @@ export function drawBoard(svg, view, highlight) {
         zones.push(back)
       }
     }
-    const label = [z.label, z.layout === 'stack' || !z.items ? z.count : null].filter(v => v != null && v !== '').join(' · ')
+    const label = [z.label, z.layout === 'stack' || !z.pieces ? z.count : null].filter(v => v != null && v !== '').join(' · ')
     if (label && !(z.slots && h > BOARD.h - 60 && y + h + 34 > BOARD.h + 40)) zones.push(words(label, x + w / 2, Math.min(y + h + 24, BOARD.h - 4), 26, '#ffffff', 500))
     if (highlight?.zones.includes(name)) over.push(ring(x, y, w, h))
 
@@ -128,4 +128,4 @@ export function drawBoard(svg, view, highlight) {
   layers.over.replaceChildren(...over)
 }
 
-export const winnersText = over => (!over.winners.length ? 'It’s a draw' : over.winners.length === 1 ? `${over.winners[0]} wins` : `${over.winners.slice(0, -1).join(', ')} and ${over.winners.at(-1)} win`)
+export const winnersText = names => (!names.length ? 'It’s a draw' : names.length === 1 ? `${names[0]} wins` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} win`)
