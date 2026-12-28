@@ -55,7 +55,7 @@ Every game is a single file in `games/` that needs nothing else but the framewor
 
 A game file is Python code that runs on your computer, so only add ones you trust.
 
-Claude is told to create and change files in `games/` only. If it tries to edit the framework, Claude Code asks you first. Those rules are in `CLAUDE.md` and `.claude/settings.json`.
+`CLAUDE.md` tells Claude to create and change files in `games/` only, unless you ask for more. That's an instruction, not a lock, so `git status` is the way to check what changed.
 
 ## If phones can't connect
 
