@@ -2,12 +2,22 @@ import { connect } from './connect.js'
 import { drawBoard, html } from './board.js'
 
 const $ = id => document.getElementById(id)
-let shownQr = null
+let shownQr = null, last = null
+
+// Makes long rules smaller until they fit, so they never push the join address off the screen.
+function fitRules() {
+  const about = document.querySelector('.about')
+  for (let size = 1; size > 0.5; size -= 0.05) {
+    about.style.fontSize = `${size}em`
+    if ($('lobby').scrollHeight <= $('lobby').clientHeight) return
+  }
+}
+addEventListener('resize', () => { if (last) render(last) })
 
 const send = connect({
   onOpen: () => send({ t: 'hello', role: 'table' }),
   onStatus: up => { $('offline').hidden = up },
-  onMessage: m => { if (m.t === 'view') render(m) },
+  onMessage: m => { if (m.t === 'view') { last = m; render(m) } },
 })
 
 function render(m) {
@@ -46,6 +56,7 @@ function render(m) {
     $('rules').replaceChildren(...game.rules.map(r => html('li', { textContent: r })))
     const here = players.filter(p => p.online).length
     $('ready').textContent = here < game.min ? `Waiting for ${game.min - here} more ${game.min - here === 1 ? 'player' : 'players'}.` : game.max === 1 ? 'Tap Start on your phone.' : 'Tap Start on any phone when everyone’s in.'
+    fitRules()
     return
   }
   drawBoard($('board'), view, m.highlight)

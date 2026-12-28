@@ -110,7 +110,7 @@ If a move lands somewhere on the board, set `target` to that place, so people ca
 
 Give every move of a piece a `target`, or none of them. `games/checkers.py` and `games/connect_four.py` are examples.
 
-Phones zoom in on the part of the board in use. Anything people tap should be at least 80 wide if the game uses about 650 of the board's width, and 160 if it uses about 1300.
+Phones zoom in on the part of the board in use, and keep it small while the player holds cards unless something on it can be tapped. Anything people tap should be at least 80 wide if the game uses about 650 of the board's width, and 160 if it uses about 1300.
 
 ## Solo games
 

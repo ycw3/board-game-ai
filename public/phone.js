@@ -137,7 +137,7 @@ function render(m) {
   document.body.classList.toggle('short', short)
   document.body.classList.toggle('playing', phase === 'playing')
   $('menuTitle').textContent = short ? 'Choose a game' : 'Other games'
-  $('games').replaceChildren(...choices.map(g => button(`${g.name} · ${howMany(g)}`, () => ask({ t: 'pick', id: g.id }))))
+  $('games').replaceChildren(...choices.map(g => button(`${g.name} · ${howMany(g)}`, () => { ask({ t: 'pick', id: g.id }); toast(`Getting ${g.name} ready…`) })))
 
   const ready = m.players.filter(p => p.online).length
   const start = label => button(ready < game.min ? `Waiting for ${game.min - ready} more to join` : label, () => ask({ t: 'start' }), 'main')
@@ -164,7 +164,8 @@ function render(m) {
   drawBoard($('board'), view, m.highlight, { crop: true, taps: onBoard, picked, targets })
   $('log').textContent = !player?.playing ? 'You’re watching this one. You’ll be in the next game.' : picked ? 'Now tap where it goes.' : view.log.at(-1) ?? ''
   const held = Object.entries(view.zones).filter(([, z]) => z.owner === me && !z.at)
-  document.body.classList.toggle('holding', held.length > 0)  // keeps the board small, to leave room for the cards
+  // Keep the board small to leave room for the cards, unless there's something on it to tap.
+  document.body.classList.toggle('holding', held.length > 0 && !targets.length && !onBoard.size)
   $('hands').replaceChildren(...held.map(([n, z]) => hand(n, z, view.moves)))
   const shown = new Set([...onBoard.keys(), ...held.flatMap(([, z]) => (z.pieces ?? []).map(p => p.id))])
   const tapped = new Set(targets.flatMap(t => t.moves).map(v => v.id))

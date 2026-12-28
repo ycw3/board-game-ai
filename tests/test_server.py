@@ -464,6 +464,24 @@ async def test_someone_watching_can_end_a_game_everybody_walked_away_from(table)
 
 
 @with_table()
+async def test_a_game_that_passed_isnt_checked_again_until_it_changes(table):
+    assert (await table.host("check_game", id="connect_four"))["ok"]
+    (fingerprint,) = table.room.passed
+    table.room.passed[fingerprint]["note"] = "remembered"
+    table.room.save()
+    await table.server.stop()
+    await table.open()
+    assert (await table.host("check_game", id="connect_four"))["note"] == "remembered"  # even after a restart
+    file = table.games / "connect_four.py"
+    file.write_text(file.read_text() + "\n# changed\n")
+    assert (await table.host("check_game", id="connect_four"))["note"] is None
+    file.write_text(file.read_text() + "\ndef winners(state):\n    raise KeyError('oops')\n")
+    for _ in range(2):  # a failure is never remembered
+        assert not (await table.host("check_game", id="connect_four"))["ok"]
+    assert len(table.room.passed) == 2
+
+
+@with_table()
 async def test_games_can_be_added_and_removed_as_single_files(table):
     ann = await table.player("Ann")
     mine = (table.games / "peg_solitaire.py").read_text().replace('NAME = "Peg Solitaire"', 'NAME = "My Pegs"')

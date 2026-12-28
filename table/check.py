@@ -83,7 +83,7 @@ class _Stop(Exception):
     """This bot game can't usefully go on."""
 
 
-def check(game, games: int = 200, max_moves: int = 5000, seconds: float = 15) -> Report:
+def check(game, games: int = 200, max_moves: int = 5000, seconds: float = 8) -> Report:
     problems = shape_problems(game)
     if problems:
         return Report(problems=[{"problem": p} for p in problems])

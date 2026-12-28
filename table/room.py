@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import copy
+import hashlib
 import json
 import logging
 import re
@@ -59,6 +60,7 @@ class Room:
         self.notices: list[dict] = []  # {"text", "to"}
         self.highlight: dict | None = None
         self.problems: list[str] = []
+        self.passed: dict[str, dict] = {}  # reports of game files that passed the check, by fingerprint
 
         self.on_change: Callable[[], None] = _nothing
         self.on_unseat: Callable[[str], None] = _nothing
@@ -77,6 +79,7 @@ class Room:
             saved = None
         if saved:
             try:
+                self.passed = saved.get("passed", {})
                 self.install(saved["game_id"])
                 self.seats = [Seat(**s) for s in saved["seats"]]
                 self.round = saved["round"]
@@ -110,6 +113,7 @@ class Room:
             "history": [s.to_json() for s in self.history[-SAVED_UNDO:]],
             "round": self.round,
             "notices": self.notices,
+            "passed": dict(list(self.passed.items())[-50:]),
             "seats": [{"name": s.name, "key": s.key} for s in self.seats],
         }
         draft = self.save_file.with_suffix(".tmp")
@@ -247,8 +251,26 @@ class Room:
         self.changed()
 
     async def check(self, game_id: str) -> dict:
-        """Play the game with bots, in its own process so an endless loop can't freeze the table."""
+        """Play the game with bots, in its own process so an endless loop can't freeze the table.
+
+        This can take a while for a long game, so a file that passed isn't checked again until it changes.
+        """
         path = self.game_file(game_id)
+        fingerprint = self._fingerprint(path)
+        if fingerprint in self.passed:
+            return self.passed[fingerprint]
+        report = await self._run_check(path)
+        if report["ok"]:
+            self.passed[fingerprint] = report
+        return report
+
+    @staticmethod
+    def _fingerprint(path: Path) -> str:
+        """Changes if the game file changes, or the code that runs and checks games."""
+        files = [path, ROOT / "table" / "engine.py", ROOT / "table" / "check.py"]
+        return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+
+    async def _run_check(self, path: Path) -> dict:
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "table.check", "--json", str(path),
             cwd=ROOT, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
