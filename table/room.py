@@ -283,6 +283,7 @@ class Room:
 
     def _put_away(self) -> None:
         """Clear the board. The game stays loaded, ready to start again."""
+        self.seats = [s for s in self.seats if s.key]  # a freed seat only matters while its hand is in play
         self.state = None
         self.history = []
         self.highlight = None
@@ -380,6 +381,21 @@ class Room:
             raise TableError("There’s nothing you can undo.")
         self.undo()
 
+    def can_end(self, name: str | None) -> bool:
+        """Any player may end the game. Someone watching may too, but only once every player's phone is gone."""
+        if self.phase != "playing" or name is None or self.seat(name) is None:
+            return False
+        return self.is_playing(name) or not any(s.online for s in self.seats if self.is_playing(s.name))
+
+    def end(self, name: str) -> None:
+        """Stop the game with no winner and go back to the join screen."""
+        if not self.can_end(name):
+            raise TableError("Only someone who is playing can end the game.")
+        log.info("%s ended the game", name)
+        self._put_away()
+        self.notices = []
+        self.changed()
+
     @staticmethod
     def probe(game, state: State) -> None:
         """Make sure every device could be drawn and the game could be saved before a change goes live."""
@@ -467,6 +483,7 @@ class Room:
             "game": {"id": self.game_id, "name": self.game.NAME, "min": self.game.MIN_PLAYERS, "max": self.game.MAX_PLAYERS, "rules": self.game.RULES},
             "menu": self.menu() if self.phase != "playing" else [],
             "canUndo": self.can_undo_alone(name),
+            "canEnd": self.can_end(name),
             "players": self.roster(),
             "notice": mine[-1] if mine else None,
             "highlight": highlight,

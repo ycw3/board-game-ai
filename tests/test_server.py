@@ -432,6 +432,38 @@ async def test_undo_from_a_phone_is_only_for_solo_games(table):
 
 
 @with_table()
+async def test_a_player_can_end_the_game_for_everyone(table):
+    ann, ben, cy = await table.player("Ann"), await table.player("Ben"), await table.player("Cy")
+    screen = await table.device({"t": "hello", "role": "table"})
+    await ann.send({"t": "end"})
+    await until(lambda: ann.got("error"), "a refusal with no game to end")
+    await table.host("start_game", players=["Ann", "Ben"])
+    await until(lambda: cy.view["phase"] == "playing", "the start")
+    assert (ann.view["canEnd"], cy.view["canEnd"]) == (True, False)
+    await cy.send({"t": "end"})
+    await until(lambda: cy.got("error"), "a refusal for someone watching")
+    await table.host("remove_player", player="Ben")  # leaves a hand waiting for whoever joins as Ben
+
+    await ann.send({"t": "end"})
+    await until(lambda: screen.view and screen.view["phase"] == "lobby", "the join screen")
+    assert (screen.view["view"], screen.view["game"]["name"]) == (None, "Uno")
+    assert [p["name"] for p in screen.view["players"]] == ["Ann", "Cy"]
+    await until(lambda: ann.view["menu"] and not ann.view["canEnd"], "the game list")
+
+
+@with_table()
+async def test_someone_watching_can_end_a_game_everybody_walked_away_from(table):
+    ann, cy = await table.player("Ann"), await table.player("Cy")
+    await table.host("load_game", id="peg_solitaire")
+    await table.host("start_game", players=["Ann"])
+    await ann.socket.close()
+    await until(lambda: cy.view["canEnd"], "Ann’s phone to go")
+    await cy.send({"t": "end"})
+    await until(lambda: cy.view["phase"] == "lobby", "the join screen")
+    assert [s.name for s in table.room.seats] == ["Ann", "Cy"]  # Ann can still come back
+
+
+@with_table()
 async def test_games_can_be_added_and_removed_as_single_files(table):
     ann = await table.player("Ann")
     mine = (table.games / "peg_solitaire.py").read_text().replace('NAME = "Peg Solitaire"', 'NAME = "My Pegs"')
@@ -457,11 +489,12 @@ async def test_games_can_be_added_and_removed_as_single_files(table):
 @with_table()
 async def test_broken_games_stay_off_the_menu_or_are_refused(table):
     ann = await table.player("Ann")
+    before = len(table.room.menu())
     (table.games / "half.py").write_text("NAME = 'Half'\ndef setup(:\n")
     (table.games / "bad.py").write_text("NAME = 'Bad'\nMIN_PLAYERS = MAX_PLAYERS = 1\n")
     (table.games / "odd.py").write_text("import os\nNAME = os.sep\nMIN_PLAYERS = MAX_PLAYERS = 1\n")
     names = [g["name"] for g in table.room.menu()]
-    assert "Bad" in names and "Half" not in names and len(names) == 5
+    assert "Bad" in names and "Half" not in names and len(names) == before + 1
     await ann.send({"t": "pick", "id": "bad"})
     assert "has a problem" in (await until(lambda: ann.got("error"), "a refusal"))[0]["text"]
     assert table.room.game_id == "uno"

@@ -28,10 +28,11 @@ pip install -r requirements.txt
 | --- | --- |
 | Peg Solitaire | 1 |
 | Scoundrel, a dungeon card game | 1 |
+| Checkers | 2 |
 | Connect Four | 2 |
 | Uno | 2 to 10 |
 
-In a solo game, your phone also has an **Undo** button.
+To stop early, tap **End game** on a player's phone. It asks first, because it ends the game for everyone. In a solo game, your phone also has an **Undo** button.
 
 **Only have one phone?** Open `http://localhost:3000` in a browser tab on the computer to join as a second player.
 

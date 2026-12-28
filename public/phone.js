@@ -41,14 +41,25 @@ const button = (label, onclick, className = '', fill) => {
   return b
 }
 
-function choose(title, moves) {
+// A pop-up question. Each choice is [label, message for the server, button style, color].
+// `stillMakesSense` is checked after every update, and the pop-up closes once it's false.
+let stillMakesSense = () => true
+function popUp(title, note, choices, check) {
   $('chooseTitle').textContent = title
-  $('choices').replaceChildren(...moves.map(m => button(m.label, () => { $('choose').close(); ask({ t: 'move', id: m.id }) }, '', m.fill)))
+  $('chooseNote').textContent = note
+  $('chooseNote').hidden = !note
+  $('choices').replaceChildren(...choices.map(([label, message, style, fill]) => button(label, () => { $('choose').close(); ask(message) }, style, fill)))
+  stillMakesSense = check
   $('choose').showModal()
 }
+const choose = (title, moves) => popUp(title, '', moves.map(m => [m.label, { t: 'move', id: m.id }, '', m.fill]), m => m.view?.waitingFor.includes(m.me))
 $('cancel').onclick = () => $('choose').close()
 $('leave').onclick = () => ask({ t: 'leave' })
 $('undo').onclick = () => ask({ t: 'undo' })
+$('end').onclick = () => {
+  const alone = last.players.filter(p => p.playing).length === 1
+  popUp('End this game?', alone ? 'There won’t be a result.' : 'This ends the game for everyone, with no winner.', [['End game', { t: 'end' }, 'main']], m => m.canEnd)
+}
 $('join').onsubmit = e => {
   e.preventDefault()
   if (!send({ t: 'join', name: $('name').value })) toast('Not connected yet. Try again in a moment.')
@@ -91,6 +102,9 @@ function render(m) {
 
   $('undo').hidden = !m.canUndo
   $('undo').disabled = waiting
+  $('end').hidden = !m.canEnd
+  $('end').disabled = waiting
+  if ($('choose').open && !stillMakesSense(m)) $('choose').close()
   const choices = m.menu.filter(g => g.id !== game.id)
   $('menu').hidden = phase === 'playing'
   // Too few people for the loaded game? Then the other games are what they need to see first.
@@ -133,5 +147,4 @@ function render(m) {
     b.disabled ||= ready < game.min
     $('actions').replaceChildren(b)
   } else $('actions').replaceChildren(...rest.map(v => button(v.label, () => ask({ t: 'move', id: v.id }), rest.length === 1 ? 'main' : '', v.fill)))
-  if ($('choose').open && !turn) $('choose').close()
 }
