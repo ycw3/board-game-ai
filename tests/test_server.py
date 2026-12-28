@@ -380,6 +380,37 @@ async def test_one_phone_can_choose_and_play_a_solo_game(table):
 
 
 @with_table()
+async def test_the_join_screen_returns_once_everyone_leaves_a_finished_game(table):
+    ann, ben = await table.player("Ann"), await table.player("Ben")
+    screen = await table.device({"t": "hello", "role": "table"})
+    await table.host("load_game", id="connect_four")
+    await table.host("start_game", players=["Ann", "Ben"])
+    for player, column in [("Ann", 0), ("Ben", 1)] * 3 + [("Ann", 0)]:
+        await table.host("play_for", player=player, move=f"drop:{column}")
+    await until(lambda: screen.view["phase"] == "over", "the end")
+
+    await ann.send({"t": "leave"})
+    await until(lambda: len(screen.view["players"]) == 1, "Ann to leave")
+    assert screen.view["view"]["result"] == "Ann wins"  # Ben can still see it
+    await ben.socket.close()
+    await until(lambda: not screen.view["players"][0]["online"], "Ben’s phone to sleep")
+    assert screen.view["phase"] == "over"  # asleep isn't gone
+
+    ben = await table.device({"t": "hello", "role": "player", "key": ben.key})
+    await until(lambda: ben.view, "Ben to return")
+    finished = table.room.state
+    await ben.send({"t": "leave"})
+    await until(lambda: screen.view["phase"] == "lobby", "the join screen")
+    assert (screen.view["view"], screen.view["players"], screen.view["game"]["name"]) == (None, [], "Connect Four")
+
+    # A finished game saved with nobody seated, as older versions left behind, is cleared on restart.
+    table.room.state = finished
+    await table.server.stop()
+    await table.open()
+    assert (table.room.phase, table.room.game_id) == ("lobby", "connect_four")
+
+
+@with_table()
 async def test_undo_from_a_phone_is_only_for_solo_games(table):
     ann, _ = await table.player("Ann"), await table.player("Ben")
     await table.host("start_game", players=["Ann", "Ben"])

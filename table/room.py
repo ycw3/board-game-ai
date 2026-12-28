@@ -84,6 +84,7 @@ class Room:
                 self.state = State.from_json(saved["state"]) if saved["state"] else None
                 if self.state:
                     self.probe(self.game, self.state)
+                self._clear_if_everyone_left()
                 return
             except Exception as error:
                 self.report(f"Couldn’t bring back the last game: {where(error, self._path(saved.get('game_id')))}", error)
@@ -162,10 +163,20 @@ class Room:
             seat.key = None
         else:
             self.seats.remove(seat)
+            self._clear_if_everyone_left()
         self.on_unseat(name)
         self.changed()
         log.info("%s left", name)
         return f"{name}’s seat is open. Anyone who joins as “{name}” takes over that hand." if keep_hand else f"{name} has left the table."
+
+    def _clear_if_everyone_left(self) -> None:
+        """Put a finished game away once nobody is left to look at it, so the join screen comes back.
+
+        Phones that are only asleep still have their seats, so they don't count as gone.
+        """
+        if not self.seats and self.phase == "over":
+            self._put_away()
+            self.notices = []
 
     def connection(self, name: str, change: int) -> None:
         if seat := self.seat(name):
@@ -258,6 +269,10 @@ class Room:
     def install(self, game_id: str) -> None:
         self.game = self.read_game(game_id)
         self.game_id = game_id
+        self._put_away()
+
+    def _put_away(self) -> None:
+        """Clear the board. The game stays loaded, ready to start again."""
         self.state = None
         self.history = []
         self.highlight = None
