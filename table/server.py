@@ -253,6 +253,14 @@ class TableServer:
         if device.kind == "player":
             self.room.move(device.name, str(message.get("id")))
 
+    async def on_undo(self, device: Device, message: dict) -> None:
+        if device.kind == "player":
+            self.room.undo_alone(device.name)
+
+    async def on_pick(self, device: Device, message: dict) -> None:
+        if device.kind == "player":
+            await self.room.pick(str(message.get("id")))
+
     async def on_leave(self, device: Device, message: dict) -> None:
         if device.kind == "player":
             self.room.remove(device.name)

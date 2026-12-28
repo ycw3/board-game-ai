@@ -99,7 +99,11 @@ Put facts your rules need in `data`. It never leaves the server. Everything else
 
 ## Moves
 
-`Move(id, label)` becomes a button on the phone. Add `piece` with a piece's id to make that card tappable instead. If a card has several moves, the phone asks which one. Anything in `data` comes back to `apply` and is never sent to phones.
+`Move(id, label)` becomes a button on the phone. Add `piece` with a piece's id to make that piece tappable instead, whether it's in the player's hand or on the shared board. If a piece has several moves, the phone asks which one. On phones, tappable pieces on the board should be at least 85 wide if the game uses about 650 of the board's width, and 170 if it uses about 1300, because the phone zooms in on the part in use. Anything in `data` comes back to `apply` and is never sent to phones.
+
+## Solo games
+
+Set `MIN_PLAYERS` and `MAX_PLAYERS` to 1. Return `[]` from `winners` when the player loses, which shows as "Game over", and put the details in `status`, such as "4 pegs left". The player can undo from their phone. `games/peg_solitaire.py` is a short example.
 
 ## Checking it
 
@@ -107,6 +111,6 @@ Put facts your rules need in `data`. It never leaves the server. Everything else
 python -m table.check games/<id>.py
 ```
 
-Bots play up to 200 games and report crashes with their line number, dead ends, games that never end, lost pieces and leaked ids. They can't tell whether the rules are right, or whether a message gives away a card in words, so check those yourself.
+Bots play up to 200 games and report crashes with their line number, dead ends, games that never end, lost pieces and leaked ids. They can't tell whether the rules are right, or whether a message gives away a card in words, so check those yourself. In games that are hard to survive, random bots lose early and may never reach the end, so add a test that does.
 
 Pieces can't be created or destroyed during play. Put spare ones in a supply zone and move them.

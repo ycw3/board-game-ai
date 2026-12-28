@@ -22,7 +22,18 @@ pip install -r requirements.txt
 
 2. Open `http://localhost:3000/table` on the big screen.
 3. Scan the QR code with each phone and enter a name. Phones need no app or account.
-4. Tap **Start** on any phone. Uno is loaded the first time.
+4. Choose a game on any phone, then tap **Start**.
+
+| Game | Players |
+| --- | --- |
+| Peg Solitaire | 1 |
+| Scoundrel, a dungeon card game | 1 |
+| Connect Four | 2 |
+| Uno | 2 to 10 |
+
+In a solo game, your phone also has an **Undo** button.
+
+**Only have one phone?** Open `http://localhost:3000` in a browser tab on the computer to join as a second player.
 
 To have Claude host, open a second terminal in this folder, run `claude`, and approve the `table` server when asked. Claude looks for the virtual environment in `.venv`, so if yours is somewhere else, change the path in `.mcp.json`. Then talk to it:
 

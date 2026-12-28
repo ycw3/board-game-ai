@@ -70,8 +70,21 @@ function place(z) {
   return items.map((p, i) => [p, from + i * step, y + (h - ih * k) / 2, iw * k, ih * k])
 }
 
-export function drawBoard(svg, view, highlight) {
-  svg.setAttribute('viewBox', `0 0 ${BOARD.w} ${BOARD.h}`)
+// The part of the board that is in use, so a phone can show it larger.
+function used(view) {
+  const boxes = [
+    ...Object.values(view.zones).filter(z => z.at).map(({ at: [x, y, w, h], label }) => [x, y, x + w, y + h + (label ? 40 : 0)]),
+    ...Object.values(view.art).map(a => [a.x, a.y, a.x + a.w, a.y + a.h]),
+  ]
+  if (!boxes.length) return [0, 0, BOARD.w, BOARD.h]
+  const left = Math.max(0, Math.min(...boxes.map(b => b[0])) - 20), top = Math.max(0, Math.min(...boxes.map(b => b[1])) - 20)
+  const right = Math.min(BOARD.w, Math.max(...boxes.map(b => b[2])) + 20), bottom = Math.min(BOARD.h, Math.max(...boxes.map(b => b[3])) + 20)
+  return [left, top, right - left, bottom - top]
+}
+
+// taps: for phones, a Map from piece id to what happens when it's tapped.
+export function drawBoard(svg, view, highlight, { crop = false, taps = new Map() } = {}) {
+  svg.setAttribute('viewBox', (crop ? used(view) : [0, 0, BOARD.w, BOARD.h]).join(' '))
   const layers = (svg._layers ??= Object.fromEntries(['under', 'zones', 'items', 'over'].map(k => [k, svg.appendChild(el('g'))])))
   const pieces = (svg._pieces ??= new Map())
   const zones = [], under = [], over = [], spots = []
@@ -118,6 +131,12 @@ export function drawBoard(svg, view, highlight) {
     }
     if (piece.look !== look) { piece.g.replaceChildren(drawPiece(p, pw, ph)); piece.look = look }
     piece.g.style.transform = `translate(${px}px, ${py}px)`
+    const tap = taps.get(p.id)
+    piece.g.classList.toggle('tap', !!tap)
+    piece.g.onclick = tap ?? null
+    piece.g.onkeydown = tap ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap() } } : null
+    if (tap) { piece.g.setAttribute('role', 'button'); piece.g.setAttribute('tabindex', 0); piece.g.setAttribute('aria-label', p.label ?? p.text ?? 'piece') }
+    else for (const a of ['role', 'tabindex', 'aria-label']) piece.g.removeAttribute(a)
     const next = last ? last.nextSibling : layers.items.firstChild
     if (next !== piece.g) layers.items.insertBefore(piece.g, next)
     last = piece.g
@@ -127,5 +146,3 @@ export function drawBoard(svg, view, highlight) {
   layers.zones.replaceChildren(...zones)
   layers.over.replaceChildren(...over)
 }
-
-export const winnersText = names => (!names.length ? 'It’s a draw' : names.length === 1 ? `${names[0]} wins` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} win`)

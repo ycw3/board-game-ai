@@ -357,6 +357,60 @@ async def test_claude_codes_bridge(table):
     await table.open()
 
 
+@with_table()
+async def test_one_phone_can_choose_and_play_a_solo_game(table):
+    ann = await table.player("Ann")
+    menu = {g["id"]: (g["name"], g["min"], g["max"]) for g in ann.view["menu"]}
+    assert menu["peg_solitaire"] == ("Peg Solitaire", 1, 1) and menu["uno"] == ("Uno", 2, 10)
+    assert "freeform" not in menu  # needs Claude
+    await ann.send({"t": "start"})
+    assert "Uno needs 2 to 10 players, and 1 is ready" in (await until(lambda: ann.got("error"), "an error"))[0]["text"]
+    await ann.send({"t": "pick", "id": "peg_solitaire"})
+    await until(lambda: ann.view["game"]["id"] == "peg_solitaire", "the new game")
+    await ann.send({"t": "start"})
+    await until(lambda: ann.view["phase"] == "playing", "the start")
+    assert ann.view["menu"] == [] and not ann.view["canUndo"]
+    before = table.room.state
+    await ann.send({"t": "move", "id": ann.view["view"]["moves"][0]["id"]})
+    await until(lambda: ann.view["canUndo"], "the move")
+    await ann.send({"t": "undo"})
+    await until(lambda: table.room.state is before, "the undo")
+    await ann.send({"t": "pick", "id": "uno"})
+    assert "Finish this game first" in (await until(lambda: ann.got("error")[1:], "a refusal"))[0]["text"]
+
+
+@with_table()
+async def test_undo_from_a_phone_is_only_for_solo_games(table):
+    ann, _ = await table.player("Ann"), await table.player("Ben")
+    await table.host("start_game", players=["Ann", "Ben"])
+    await ann.send({"t": "move", "id": "draw"})
+    await until(lambda: table.room.history, "the move")
+    after = table.room.state
+    await ann.send({"t": "undo"})
+    await until(lambda: ann.got("error"), "a refusal")
+    assert table.room.state is after and not ann.view["canUndo"]
+    await table.host("load_game", id="peg_solitaire")
+    await table.host("start_game", players=["Ann"])
+    ben = await table.player("Cy")
+    table.room.move("Ann", table.room.snapshot("Ann")["view"]["moves"][0]["id"])
+    await ben.send({"t": "undo"})
+    await until(lambda: ben.got("error"), "a refusal for someone watching")
+    assert len(table.room.history) == 1
+
+
+@with_table()
+async def test_broken_games_stay_off_the_menu_or_are_refused(table):
+    ann = await table.player("Ann")
+    (table.games / "half.py").write_text("NAME = 'Half'\ndef setup(:\n")
+    (table.games / "bad.py").write_text("NAME = 'Bad'\nMIN_PLAYERS = MAX_PLAYERS = 1\n")
+    (table.games / "odd.py").write_text("import os\nNAME = os.sep\nMIN_PLAYERS = MAX_PLAYERS = 1\n")
+    names = [g["name"] for g in table.room.menu()]
+    assert "Bad" in names and "Half" not in names and len(names) == 5
+    await ann.send({"t": "pick", "id": "bad"})
+    assert "has a problem" in (await until(lambda: ann.got("error"), "a refusal"))[0]["text"]
+    assert table.room.game_id == "uno"
+
+
 def test_the_join_address_prefers_wifi_over_virtual_adapters():
     found = [("docker0", "172.17.0.1"), ("utun3", "10.8.0.2"), ("en0", "192.168.1.20"), ("lo0", "127.0.0.1"), ("en5", "169.254.3.4")]
     assert rank(found)[0] == "192.168.1.20"

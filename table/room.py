@@ -6,6 +6,7 @@ the same thing.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import copy
 import json
@@ -27,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MAX_SEATS = 12
 UNDO_LIMIT = 200
 SAVED_UNDO = 30
+MENU_FIELDS = ("NAME", "MIN_PLAYERS", "MAX_PLAYERS", "FREEFORM")
 NAME = re.compile(r"[^\W_][^\W_]*(?:[ .'’-]+[^\W_]+)*\.?")
 
 
@@ -186,6 +188,43 @@ class Room:
     def games(self) -> list[str]:
         return sorted(p.stem for p in self.games_dir.glob("[a-z]*.py"))
 
+    def menu(self) -> list[dict]:
+        """The games people can choose from their phones: id, name, min and max players.
+
+        This only reads the constants at the top of each file. It doesn't run the file,
+        so one that is broken or half-written is simply left out.
+        """
+        menu = []
+        for game_id in self.games():
+            try:
+                tree = ast.parse(self._path(game_id).read_text("utf-8"))
+                constants = {
+                    target.id: ast.literal_eval(line.value)
+                    for line in tree.body
+                    if isinstance(line, ast.Assign)
+                    for target in line.targets
+                    if isinstance(target, ast.Name) and target.id in MENU_FIELDS
+                }
+            except (OSError, SyntaxError, ValueError):
+                continue
+            if {"NAME", "MIN_PLAYERS", "MAX_PLAYERS"} <= constants.keys() and not constants.get("FREEFORM"):
+                menu.append({"id": game_id, "name": constants["NAME"], "min": constants["MIN_PLAYERS"], "max": constants["MAX_PLAYERS"]})
+        return sorted(menu, key=lambda g: (g["min"], g["name"]))
+
+    async def pick(self, game_id: str) -> None:
+        """Someone chose a game on their phone. Unlike load(), this never interrupts a game."""
+        if self.phase == "playing":
+            raise TableError("Finish this game first.")
+        report = await self.check(game_id)
+        if self.phase == "playing":
+            raise TableError("A game started while that one was being checked.")
+        if not report["ok"]:
+            self.report(f"games/{game_id}.py has a problem: {report['problems'][0]['problem']}")
+            raise TableError("That game has a problem, so it wasn’t loaded. The details are in the terminal.")
+        self.install(game_id)
+        log.info("Loaded %s", self.game.NAME)
+        self.changed()
+
     async def check(self, game_id: str) -> dict:
         """Play the game with bots, in its own process so an endless loop can't freeze the table."""
         path = self.game_file(game_id)
@@ -307,6 +346,15 @@ class Room:
         self.changed()
         return steps
 
+    def can_undo_alone(self, name: str | None) -> bool:
+        """In a solo game the player may undo freely, because it affects nobody else."""
+        return bool(self.state and self.history and self.state.players == [name])
+
+    def undo_alone(self, name: str) -> None:
+        if not self.can_undo_alone(name):
+            raise TableError("There’s nothing you can undo.")
+        self.undo()
+
     @staticmethod
     def probe(game, state: State) -> None:
         """Make sure every device could be drawn and the game could be saved before a change goes live."""
@@ -392,6 +440,8 @@ class Room:
             "me": name,
             "phase": self.phase,
             "game": {"id": self.game_id, "name": self.game.NAME, "min": self.game.MIN_PLAYERS, "max": self.game.MAX_PLAYERS, "rules": self.game.RULES},
+            "menu": self.menu() if self.phase != "playing" else [],
+            "canUndo": self.can_undo_alone(name),
             "players": self.roster(),
             "notice": mine[-1] if mine else None,
             "highlight": highlight,

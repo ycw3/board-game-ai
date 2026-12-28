@@ -14,9 +14,10 @@
 <div id="seat" hidden>
   <header><b id="me"></b><span id="status" role="status"></span></header>
   <div class="notice" id="notice" role="status" hidden></div>
-  <section id="lobby" hidden><h2 id="game"></h2><ul id="rules"></ul><p id="who"></p><button id="leave" class="quiet" type="button">Leave the table</button></section>
-  <section id="play" hidden><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><svg id="board" role="img" aria-label="Shared board"></svg><p id="log"></p><div id="hands"></div></section>
+  <section id="lobby" hidden><h2 id="game"></h2><ul id="rules"></ul><p id="who"></p></section>
+  <section id="play" hidden><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><svg id="board" role="img" aria-label="Shared board"></svg><div class="line"><p id="log"></p><button id="undo" class="quiet" type="button">Undo</button></div><div id="hands"></div></section>
   <div id="actions"></div>
+  <section id="menu" hidden><h2 id="menuTitle"></h2><div id="games"></div><button id="leave" class="quiet" type="button">Leave the table</button></section>
 </div>
 <dialog id="choose"><h2 id="chooseTitle"></h2><div id="choices"></div><button id="cancel" class="quiet" type="button">Cancel</button></dialog>
 <div class="toast" id="toast" role="alert" hidden></div>

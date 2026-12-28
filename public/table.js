@@ -1,5 +1,5 @@
 import { connect } from './connect.js'
-import { drawBoard, html, winnersText } from './board.js'
+import { drawBoard, html } from './board.js'
 
 const $ = id => document.getElementById(id)
 let shownQr = null
@@ -45,10 +45,10 @@ function render(m) {
   if (!view) {
     $('rules').replaceChildren(...game.rules.map(r => html('li', { textContent: r })))
     const here = players.filter(p => p.online).length
-    $('ready').textContent = here < game.min ? `Waiting for ${game.min - here} more ${game.min - here === 1 ? 'player' : 'players'}.` : 'Tap Start on any phone when everyone’s in.'
+    $('ready').textContent = here < game.min ? `Waiting for ${game.min - here} more ${game.min - here === 1 ? 'player' : 'players'}.` : game.max === 1 ? 'Tap Start on your phone.' : 'Tap Start on any phone when everyone’s in.'
     return
   }
   drawBoard($('board'), view, m.highlight)
   $('winner').hidden = phase !== 'over'
-  if (phase === 'over') $('winner').replaceChildren(html('b', { textContent: winnersText(view.winners) }), html('span', { textContent: 'Tap Play again on any phone.' }))
+  if (phase === 'over') $('winner').replaceChildren(html('b', { textContent: view.result }), html('span', { textContent: game.max === 1 ? 'Tap Play again on your phone.' : 'Tap Play again on any phone.' }))
 }

@@ -1,5 +1,5 @@
 import { connect } from './connect.js'
-import { drawBoard, drawPiece, el, html, winnersText } from './board.js'
+import { drawBoard, drawPiece, el, html } from './board.js'
 
 const $ = id => document.getElementById(id)
 // The seat key lets this phone come back to the same hand after it sleeps or reloads.
@@ -48,10 +48,15 @@ function choose(title, moves) {
 }
 $('cancel').onclick = () => $('choose').close()
 $('leave').onclick = () => ask({ t: 'leave' })
+$('undo').onclick = () => ask({ t: 'undo' })
 $('join').onsubmit = e => {
   e.preventDefault()
   if (!send({ t: 'join', name: $('name').value })) toast('Not connected yet. Try again in a moment.')
 }
+
+// Plays the move, or asks which one if a piece has several.
+const use = (label, moves) => (moves.length === 1 ? ask({ t: 'move', id: moves[0].id }) : choose(label, moves))
+const howMany = g => (g.max === 1 ? '1 player' : g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`)
 
 function hand(name, z, moves) {
   const box = html('div', { className: 'hand' })
@@ -59,7 +64,7 @@ function hand(name, z, moves) {
     const mine = moves.filter(m => m.piece === p.id)
     const [w, h] = p.shape === 'disc' || p.shape === 'tile' ? [88, 88] : [88, 127]
     const label = p.label ?? p.text ?? 'piece'
-    const b = html('button', { type: 'button', className: 'held', disabled: waiting || !mine.length, onclick: () => (mine.length === 1 ? ask({ t: 'move', id: mine[0].id }) : choose(label, mine)) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
+    const b = html('button', { type: 'button', className: 'held', disabled: waiting || !mine.length, onclick: () => use(label, mine) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
     b.setAttribute('aria-label', mine.length ? label : `${label}, can’t be played now`)
     if (last.highlight?.pieces.includes(p.id)) b.classList.add('lit')
     box.append(b)
@@ -75,7 +80,7 @@ function render(m) {
   $('join').hidden = true
   $('seat').hidden = false
   $('me').textContent = me
-  $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? winnersText(view.winners) : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
+  $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? view.result : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
   document.body.classList.toggle('turn', turn)
   if (turn && !wasTurn) try { navigator.vibrate?.(80) } catch { /* not supported */ }
   wasTurn = turn
@@ -83,6 +88,17 @@ function render(m) {
   $('notice').textContent = m.notice?.text ?? ''
   $('lobby').hidden = !!view
   $('play').hidden = !view
+
+  $('undo').hidden = !m.canUndo
+  $('undo').disabled = waiting
+  const choices = m.menu.filter(g => g.id !== game.id)
+  $('menu').hidden = phase === 'playing'
+  // Too few people for the loaded game? Then the other games are what they need to see first.
+  const short = !view && m.players.filter(p => p.online).length < game.min
+  document.body.classList.toggle('short', short)
+  document.body.classList.toggle('playing', phase === 'playing')
+  $('menuTitle').textContent = short ? 'Choose a game' : 'Other games'
+  $('games').replaceChildren(...choices.map(g => button(`${g.name} · ${howMany(g)}`, () => ask({ t: 'pick', id: g.id }))))
 
   const ready = m.players.filter(p => p.online).length
   const start = label => button(ready < game.min ? `Waiting for ${game.min - ready} more to join` : label, () => ask({ t: 'start' }), 'main')
@@ -99,11 +115,18 @@ function render(m) {
   $('infoText').textContent = view.status.text ?? ''
   $('swatch').hidden = !view.status.fill
   if (view.status.fill) $('swatch').style.background = view.status.fill
-  drawBoard($('board'), view, m.highlight)
+  // Pieces on the shared board that this player can use are tapped right there. Everything else becomes a button.
+  const onBoard = new Map()
+  for (const z of Object.values(view.zones)) if (z.at) for (const p of (z.layout === 'stack' ? z.pieces?.slice(-1) : z.pieces) ?? []) {
+    const mine = view.moves.filter(v => v.piece === p.id)
+    if (mine.length) onBoard.set(p.id, () => use(p.label ?? p.text ?? 'piece', mine))
+  }
+  drawBoard($('board'), view, m.highlight, { crop: true, taps: onBoard })
   $('log').textContent = player?.playing ? view.log.at(-1) ?? '' : 'You’re watching this one. You’ll be in the next game.'
   const held = Object.entries(view.zones).filter(([, z]) => z.owner === me && !z.at)
+  document.body.classList.toggle('holding', held.length > 0)  // keeps the board small, to leave room for the cards
   $('hands').replaceChildren(...held.map(([n, z]) => hand(n, z, view.moves)))
-  const shown = new Set(held.flatMap(([, z]) => (z.pieces ?? []).map(p => p.id)))
+  const shown = new Set([...onBoard.keys(), ...held.flatMap(([, z]) => (z.pieces ?? []).map(p => p.id))])
   const rest = view.moves.filter(v => !shown.has(v.piece))
   if (phase === 'over') {
     const b = start('Play again')

@@ -4,11 +4,13 @@ from pathlib import Path
 import pytest
 
 from table.check import check, check_file, load_game
-from table.engine import IllegalMove, Move, Piece, State, Zone, legal_moves, new_game, play, view
+from table.engine import IllegalMove, Move, Piece, State, Zone, apply_move, legal_moves, new_game, play, result_text, view
 
 GAMES = Path(__file__).parent.parent / "games"
 uno = load_game(GAMES / "uno.py")
 connect_four = load_game(GAMES / "connect_four.py")
+peg_solitaire = load_game(GAMES / "peg_solitaire.py")
+scoundrel = load_game(GAMES / "scoundrel.py")
 
 
 @pytest.mark.parametrize("path", sorted(GAMES.glob("*.py")), ids=lambda p: p.stem)
@@ -237,3 +239,125 @@ def test_uno_reshuffles_when_the_deck_runs_out():
     state.zones["deck"].pieces = []
     state = do(state, "Ann", "Draw a card")
     assert (count(state, "Ann"), [c.label for c in state.zones["discard"].pieces]) == (2, ["red 5"])
+
+
+# ---- solo games ----
+
+
+def test_results_in_words():
+    def text(players, winners):
+        return result_text(State(players, 0), winners)
+
+    assert text(["Ann"], ["Ann"]) == "Ann wins"
+    assert text(["Ann"], []) == "Game over"
+    assert text(["Ann", "Ben"], []) == "It’s a draw"
+    assert text(["Ann", "Ben", "Cy"], ["Ann", "Ben", "Cy"]) == "Ann, Ben and Cy win"
+
+
+# Each jump is the peg's column, row and direction.
+PERFECT_GAME = "31d 12r 20d 40l 32l 02r 42u 62l 23u 20d 03r 23u 43l 63l 43u 40d 24u 21d 04r 34l 45u 64l 26u 23d 46l 26u 14r 34r 42d 54l 35u"
+
+
+def test_peg_solitaire_can_be_won():
+    state = new_game(peg_solitaire, ["Ann"], 1)
+    assert len(state.zones["board"].pieces) == 32
+    names = {name[0]: name for name in peg_solitaire.DIRECTIONS}
+    for column, row, direction in PERFECT_GAME.split():
+        assert view(peg_solitaire, state)["result"] is None
+        peg = next(p for p in state.zones["board"].pieces if p.data["at"] == [int(column), int(row)])
+        state = play(peg_solitaire, state, "Ann", f"{peg.id}:{names[direction]}")
+    seen = view(peg_solitaire, state)
+    assert (seen["result"], seen["status"]["text"]) == ("Ann wins", "One peg left, in the center. Perfect!")
+
+
+def dungeon(room: str, weapon=None, slain=(), rest="", **changes) -> State:
+    """A Scoundrel game with chosen cards, such as "monster 9, potion 4"."""
+    state = new_game(scoundrel, ["Ann"], 1)
+    cards = state.zones["room"].pieces + state.zones["dungeon"].pieces
+
+    def take(labels):
+        return [cards.pop(next(i for i, c in enumerate(cards) if c.label == label)) for label in labels]
+
+    state.zones["room"].pieces = take(room.split(", "))
+    state.zones["weapon"].pieces = take([weapon] if weapon else [])
+    state.zones["slain"].pieces = take(slain)
+    state.zones["dungeon"].pieces = take(rest.split(", ") if rest else [])
+    state.vars.update(changes)
+    return state
+
+
+def options(state):
+    cards = {c.id: c.label for c in state.zones["room"].pieces}
+    return {(cards.get(m.piece), m.label): m.id for m in legal_moves(scoundrel, state, "Ann")}
+
+
+def act(state, *choice):
+    return play(scoundrel, state, "Ann", options(state)[choice])
+
+
+def test_scoundrel_weapons():
+    state = dungeon("monster 9, monster 6, monster 3, weapon 7", weapon="weapon 5")
+    state = act(state, "monster 6", "Use your weapon (lose 1)")
+    assert state.vars["health"] == 19
+    assert ("monster 9", "Fight bare-handed (lose 9)") in options(state)
+    assert not any(card == "monster 9" and "weapon" in label for card, label in options(state))  # stronger than the 6
+    state = act(state, "monster 3", "Use your weapon (lose 0)")
+    state = act(state, "weapon 7", "Take weapon 7")
+    assert [c.label for c in state.zones["weapon"].pieces] == ["weapon 7"]
+    assert (state.zones["slain"].pieces, len(state.zones["discard"].pieces)) == ([], 3)
+    assert ("monster 9", "Use your weapon (lose 2)") in options(state)
+    equal = dungeon("monster 6, potion 2", weapon="weapon 5", slain=["monster 6"])
+    assert ("monster 6", "Fight bare-handed (lose 6)") in options(equal) and len(options(equal)) == 2
+
+
+def test_scoundrel_potions():
+    state = dungeon("potion 8, potion 5, monster 2, monster 3", health=15, rest="potion 9, potion 7, monster 4")
+    state = act(state, "potion 8", "Drink (gain 5)")
+    assert state.vars["health"] == 20
+    state = act(state, "monster 3", "Fight bare-handed (lose 3)")
+    state = act(state, "potion 5", "Drink (gain 0)")
+    assert state.vars["health"] == 17
+    assert len(state.zones["room"].pieces) == 4  # one left over, three new
+    assert ("potion 9", "Drink (gain 3)") in options(state)  # a new room, so potions work again
+
+
+def test_scoundrel_running():
+    room = ["monster 9", "monster 6", "monster 3", "weapon 7"]
+    state = dungeon(", ".join(room), rest="potion 2, potion 3, potion 4, potion 5, potion 6")
+    after = act(state, None, "Run from this room")
+    assert [c.label for c in after.zones["dungeon"].pieces][:4] == room
+    assert (None, "Run from this room") not in options(after)
+    started = act(state, "weapon 7", "Take weapon 7")
+    assert (None, "Run from this room") not in options(started)
+    for label in ("potion 6", "potion 5", "potion 4"):
+        after = act(after, label, next(text for card, text in options(after) if card == label))
+    assert (None, "Run from this room") in options(after)
+
+
+def test_scoundrel_endings():
+    dead = act(dungeon("monster 9, monster 6", rest="monster 14, potion 3", health=9), "monster 9", "Fight bare-handed (lose 9)")
+    assert (view(scoundrel, dead)["result"], scoundrel.score(dead)) == ("Game over", -20)
+    alive = act(dungeon("monster 4", health=9), "monster 4", "Fight bare-handed (lose 4)")
+    assert (view(scoundrel, alive)["result"], scoundrel.score(alive)) == ("Ann wins", 5)
+    assert scoundrel.score(act(dungeon("potion 6", health=18), "potion 6", "Drink (gain 2)")) == 26
+    assert scoundrel.score(act(dungeon("potion 6", health=10), "potion 6", "Drink (gain 6)")) == 16
+
+
+# Found by a search that could see the whole deck. Random bots die long before the end.
+SURVIVED = """
+c28 c25:weapon c39 c37 c22:weapon c16:weapon c38 c1:weapon c35 run c36 c0:weapon c10:hands run c26 c13:weapon c32
+c8:weapon c18:weapon c3:weapon run c40 c29 c5:weapon run c17:weapon c15:weapon c27 c41 c30 c20:weapon run c4:weapon
+c2:weapon c14:weapon c34 c11:weapon c23:weapon run c43 c19:weapon c33 run c12:weapon c24:weapon c7:weapon c6:weapon c31
+c9:weapon c42 c21:weapon
+"""
+
+
+def test_a_whole_scoundrel_dungeon_can_be_survived():
+    state = new_game(scoundrel, ["Ann"], 0)
+    for move_id in SURVIVED.split():
+        assert scoundrel.winners(state) is None
+        apply_move(scoundrel, state, "Ann", move_id)
+        assert 0 < state.vars["health"] <= 20
+        assert sum(len(z.pieces) for z in state.zones.values()) == 44
+    assert (scoundrel.winners(state), scoundrel.score(state)) == (["Ann"], 13)
+    assert not state.zones["dungeon"].pieces and not state.zones["room"].pieces

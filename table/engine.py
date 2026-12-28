@@ -164,6 +164,14 @@ def result(game, state: State) -> list[str] | None:
     return game.winners(state)
 
 
+def result_text(state: State, winners: list[str]) -> str:
+    """The result in words, for the big screen and phones."""
+    if winners:
+        *others, last = winners
+        return f"{', '.join(others)} and {last} win" if others else f"{last} wins"
+    return "Game over" if len(state.players) == 1 else "It’s a draw"
+
+
 def legal_moves(game, state: State, player: str) -> list[Move]:
     return [] if result(game, state) is not None else list(game.moves(state, player))
 
@@ -207,12 +215,13 @@ def view(game, state: State, player: str | None = None) -> dict:
             pieces = [public_fields(p) for p in shown]
         zones[name] = {**public_fields(zone), "count": len(zone.pieces), "pieces": pieces}
     moves = {p: legal_moves(game, state, p) for p in state.players}
+    winners = result(game, state)
     return {
         "zones": zones,
         "art": state.art,
         "log": state.log[-6:],
         "status": status(game, state),
-        "winners": result(game, state),
+        "result": None if winners is None else result_text(state, winners),
         "waitingFor": [p for p in state.players if moves[p]],
         "moves": [public_fields(m) for m in moves.get(player, [])],
     }
