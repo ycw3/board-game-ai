@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "table": { "command": "node", "args": ["src/bridge.js"] }
+  }
+}

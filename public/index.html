@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c46">
+<title>Game night</title><link rel="stylesheet" href="/style.css"><script type="module" src="/phone.js"></script>
+</head>
+<body class="phone">
+<form id="join" hidden>
+  <h1>Join the game</h1>
+  <label for="name">Your name</label>
+  <input id="name" maxlength="16" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" required>
+  <button class="main">Join</button>
+</form>
+<div id="seat" hidden>
+  <header><b id="me"></b><span id="status" role="status"></span></header>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <section id="lobby" hidden><h2 id="game"></h2><ul id="rules"></ul><p id="who"></p><button id="leave" class="quiet" type="button">Leave the table</button></section>
+  <section id="play" hidden><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><svg id="board" role="img" aria-label="Shared board"></svg><p id="log"></p><div id="hands"></div></section>
+  <div id="actions"></div>
+</div>
+<dialog id="choose"><h2 id="chooseTitle"></h2><div id="choices"></div><button id="cancel" class="quiet" type="button">Cancel</button></dialog>
+<div class="toast" id="toast" role="alert" hidden></div>
+<div class="offline" id="offline" hidden>Reconnecting…</div>
+</body>
+</html>

@@ -1,0 +1,54 @@
+import { connect } from './connect.js'
+import { drawBoard, html, winnersText } from './board.js'
+
+const $ = id => document.getElementById(id)
+let shownQr = null
+
+const send = connect({
+  onOpen: () => send({ t: 'hello', role: 'table' }),
+  onStatus: up => { $('offline').hidden = up },
+  onMessage: m => { if (m.t === 'view') render(m) },
+})
+
+function render(m) {
+  const { view, game, players, phase } = m
+  $('game').textContent = game.name
+  document.title = game.name
+  $('notice').hidden = !m.notice
+  $('notice').textContent = m.notice?.text ?? ''
+  $('lobby').hidden = !!view
+  $('play').hidden = !view
+  $('mini').hidden = !view
+
+  // The code comes from our own server, not from players.
+  if (shownQr !== m.join.qr) {
+    shownQr = m.join.qr
+    for (const id of ['qr', 'mini']) $(id).replaceChildren(new DOMParser().parseFromString(m.join.qr, 'image/svg+xml').documentElement)
+  }
+  $('url').textContent = m.join.url.replace(/^http:\/\//, '')
+
+  $('info').hidden = !view?.info.text
+  $('infoText').textContent = view?.info.text ?? ''
+  $('swatch').hidden = !view?.info.fill
+  if (view?.info.fill) $('swatch').style.background = view.info.fill
+  $('log').textContent = view?.log.at(-1) ?? ''
+
+  const scores = view?.info.scores ?? {}
+  $('players').replaceChildren(...players.map(p => html('li', { className: [p.turn && 'turn', !p.online && 'away'].filter(Boolean).join(' ') },
+    html('b', { textContent: p.name }),
+    html('span', { textContent: [
+      !p.online ? 'phone asleep' : p.turn ? 'their turn' : view && !p.playing ? 'watching' : null,
+      p.cards ? `${p.cards} card${p.cards === 1 ? '' : 's'}` : null,
+      Object.hasOwn(scores, p.name) ? `${scores[p.name]} points` : null,
+    ].filter(Boolean).join(' · ') || (phase === 'lobby' ? 'ready' : phase === 'over' ? 'done' : 'waiting') }))))
+
+  if (!view) {
+    $('rules').replaceChildren(...game.rules.map(r => html('li', { textContent: r })))
+    const here = players.filter(p => p.online).length
+    $('ready').textContent = here < game.min ? `Waiting for ${game.min - here} more ${game.min - here === 1 ? 'player' : 'players'}.` : 'Tap Start on any phone when everyone’s in.'
+    return
+  }
+  drawBoard($('board'), view, m.highlight)
+  $('winner').hidden = phase !== 'over'
+  if (phase === 'over') $('winner').replaceChildren(html('b', { textContent: winnersText(view.over) }), html('span', { textContent: 'Tap Play again on any phone.' }))
+}

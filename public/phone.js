@@ -1,0 +1,114 @@
+import { connect } from './connect.js'
+import { drawBoard, drawPiece, el, html, winnersText } from './board.js'
+
+const $ = id => document.getElementById(id)
+// The seat key lets this phone come back to the same hand after it sleeps or reloads.
+let memory = null
+const seatKey = {
+  get() { try { return localStorage.getItem('seat') ?? memory } catch { return memory } },
+  set(k) { memory = k; try { k ? localStorage.setItem('seat', k) : localStorage.removeItem('seat') } catch { /* private browsing: kept in memory */ } },
+}
+let last = null, waiting = false, wasTurn = false, toastTimer
+
+const send = connect({
+  onOpen: () => send({ t: 'hello', role: 'player', key: seatKey.get() }),
+  onStatus: up => { $('offline').hidden = up; waiting = false; if (last) render(last) },
+  onMessage(m) {
+    if (m.t === 'seat') seatKey.set(m.key)
+    else if (m.t === 'unseated') { seatKey.set(null); last = null; $('choose').close(); $('seat').hidden = true; $('join').hidden = false }
+    else if (m.t === 'error') { toast(m.text); waiting = false; if (last) render(last) }
+    else if (m.t === 'view') { waiting = false; last = m; render(m) }
+  },
+})
+
+function toast(text) {
+  $('toast').textContent = text
+  $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { $('toast').hidden = true }, 4000)
+}
+// Buttons stay off until the server answers, so a double tap can’t play twice.
+function ask(message) {
+  if (waiting) return
+  if (!send(message)) return toast('Not connected yet. Try again in a moment.')
+  waiting = true
+  if (last) render(last)
+}
+const button = (label, onclick, className = '', fill) => {
+  const b = html('button', { type: 'button', onclick, className, disabled: waiting })
+  if (fill) { const i = html('i'); i.style.background = fill; b.append(i) }
+  b.append(label)
+  return b
+}
+
+function choose(title, moves) {
+  $('chooseTitle').textContent = title
+  $('choices').replaceChildren(...moves.map(m => button(m.label, () => { $('choose').close(); ask({ t: 'move', id: m.id }) }, '', m.fill)))
+  $('choose').showModal()
+}
+$('cancel').onclick = () => $('choose').close()
+$('leave').onclick = () => ask({ t: 'leave' })
+$('join').onsubmit = e => {
+  e.preventDefault()
+  if (!send({ t: 'join', name: $('name').value })) toast('Not connected yet. Try again in a moment.')
+}
+
+function hand(name, z, moves) {
+  const box = html('div', { className: 'hand' })
+  for (const p of z.items ?? []) {
+    const mine = moves.filter(m => m.item === p.id)
+    const [w, h] = p.shape === 'disc' || p.shape === 'tile' ? [88, 88] : [88, 127]
+    const label = p.label ?? p.text ?? 'piece'
+    const b = html('button', { type: 'button', className: 'held', disabled: waiting || !mine.length, onclick: () => (mine.length === 1 ? ask({ t: 'move', id: mine[0].id }) : choose(label, mine)) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
+    b.setAttribute('aria-label', mine.length ? label : `${label}, can’t be played now`)
+    if (last.highlight?.items.includes(p.id)) b.classList.add('lit')
+    box.append(b)
+  }
+  return html('div', {}, html('h2', { textContent: `${z.label ?? name} (${z.count})` }), box)
+}
+
+function render(m) {
+  const { view, game, phase, me } = m
+  const player = m.players.find(p => p.name === me)
+  const others = m.players.filter(p => p.turn && p.name !== me).map(p => p.name)
+  const turn = phase === 'playing' && !!player?.turn
+  $('join').hidden = true
+  $('seat').hidden = false
+  $('me').textContent = me
+  $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? winnersText(view.over) : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
+  document.body.classList.toggle('turn', turn)
+  if (turn && !wasTurn) try { navigator.vibrate?.(80) } catch { /* not supported */ }
+  wasTurn = turn
+  $('notice').hidden = !m.notice
+  $('notice').textContent = m.notice?.text ?? ''
+  $('lobby').hidden = !!view
+  $('play').hidden = !view
+
+  const ready = m.players.filter(p => p.online).length
+  const start = label => button(ready < game.min ? `Waiting for ${game.min - ready} more to join` : label, () => ask({ t: 'start' }), 'main')
+  if (!view) {
+    $('game').textContent = game.name
+    $('rules').replaceChildren(...game.rules.map(r => html('li', { textContent: r })))
+    $('who').textContent = `At the table: ${m.players.map(p => p.name).join(', ')}`
+    const b = start(`Start ${game.name}`)
+    b.disabled ||= ready < game.min
+    $('actions').replaceChildren(b)
+    return
+  }
+  $('info').hidden = !view.info.text
+  $('infoText').textContent = view.info.text ?? ''
+  $('swatch').hidden = !view.info.fill
+  if (view.info.fill) $('swatch').style.background = view.info.fill
+  drawBoard($('board'), view, m.highlight)
+  $('log').textContent = player?.playing ? view.log.at(-1) ?? '' : 'You’re watching this one. You’ll be in the next game.'
+  const held = Object.entries(view.zones).filter(([, z]) => z.owner === me && !z.at)
+  $('hands').replaceChildren(...held.map(([n, z]) => hand(n, z, view.moves)))
+  const shown = new Set(held.flatMap(([, z]) => (z.items ?? []).map(p => p.id)))
+  const rest = view.moves.filter(v => !shown.has(v.item))
+  if (phase === 'over') {
+    const b = start('Play again')
+    b.disabled ||= ready < game.min
+    $('actions').replaceChildren(b)
+  } else $('actions').replaceChildren(...rest.map(v => button(v.label, () => ask({ t: 'move', id: v.id }), rest.length === 1 ? 'main' : '', v.fill)))
+  if ($('choose').open && !turn) $('choose').close()
+}

@@ -1,0 +1,21 @@
+{
+  "name": "board-game-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A shared board for in-person games: big screen, phones for private cards, and Claude Code as the host.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node src/check.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  }
+}
