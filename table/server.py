@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import hmac
 import io
+import ipaddress
 import json
 import logging
 import secrets
@@ -23,6 +24,7 @@ from aiohttp import WSMsgType, web
 from pydantic import ValidationError
 
 from .address import addresses
+from .chat import Chats
 from .engine import TableError
 from .host_tools import TOOLS
 from .room import ROOT, Room, Seat
@@ -37,6 +39,7 @@ PAGES = {
     "/errors.js": ("errors.js", "text/javascript"),
     "/connect.js": ("connect.js", "text/javascript"),
     "/board.js": ("board.js", "text/javascript"),
+    "/chat.js": ("chat.js", "text/javascript"),
     "/phone.js": ("phone.js", "text/javascript"),
     "/table.js": ("table.js", "text/javascript"),
 }
@@ -67,8 +70,10 @@ class Limit:
 class Device:
     """One connected phone or screen."""
 
-    def __init__(self, socket: web.WebSocketResponse, message_limit: float) -> None:
+    def __init__(self, socket: web.WebSocketResponse, message_limit: float, is_host: bool) -> None:
         self.socket = socket
+        self.is_host = is_host  # it's a browser on this computer, so its big screen may tell Claude what to do
+        self.chat: dict | None = None  # the chat it was last sent
         self.kind: str | None = None  # "table", "player", or None before it says hello
         self.name: str | None = None
         self.changed = asyncio.Event()
@@ -90,6 +95,15 @@ def same_site(request: web.Request) -> bool:
     return origin is None or urlsplit(origin).netloc == request.host
 
 
+def on_this_computer(request: web.Request) -> bool:
+    """Whether the page was opened at localhost on this computer.
+
+    The address has to be checked too. Otherwise another website could point its own name at this computer.
+    """
+    address = urlsplit(f"//{request.host}").hostname
+    return address in ("localhost", "127.0.0.1") and ipaddress.ip_address(request.remote).is_loopback
+
+
 class TableServer:
     def __init__(
         self,
@@ -99,6 +113,7 @@ class TableServer:
         data_dir: Path = ROOT / "data",
         check_seconds: float = 40,
         message_limit: float = 60,
+        claude: str | None = None,
     ) -> None:
         self.port = port
         self.url = url
@@ -107,6 +122,8 @@ class TableServer:
         self.room = Room(games_dir, data_dir, check_seconds)
         self.room.on_change = self.refresh
         self.room.on_unseat = self.unseat
+        self.chats = Chats(self.room, data_dir, claude)
+        self.chats.on_change = self.refresh_chat
         self.devices: set[Device] = set()
         self.page_errors = Limit(10)
         self.token = secrets.token_hex(24)
@@ -145,6 +162,7 @@ class TableServer:
         return runner.addresses[0][1]
 
     async def stop(self) -> None:
+        await self.chats.close()
         for device in list(self.devices):
             await device.socket.close()
         for runner in self.runners:
@@ -174,7 +192,7 @@ class TableServer:
             raise web.HTTPForbidden(text="Not allowed")
         socket = web.WebSocketResponse(heartbeat=10, max_msg_size=4096)
         await socket.prepare(request)
-        device = Device(socket, self.message_limit)
+        device = Device(socket, self.message_limit, on_this_computer(request))
         await device.send({"t": "version", "version": page_version()})  # an outdated page reloads itself
         self.devices.add(device)
         updates = asyncio.create_task(self._keep_updated(device))
@@ -193,6 +211,15 @@ class TableServer:
         for device in self.devices:
             device.changed.set()
 
+    def refresh_chat(self, name: str | None) -> None:
+        for device in self.devices:
+            if device.name == name:
+                device.changed.set()
+
+    def may_chat(self, device: Device) -> bool:
+        """Anyone on the network can open the big screen, so only this computer's gets the host's chat."""
+        return self.chats.claude is not None and (device.kind == "player" or (device.kind == "table" and device.is_host))
+
     async def _keep_updated(self, device: Device) -> None:
         """Send the latest picture after every change. Changes made close together become one update."""
         while True:
@@ -203,17 +230,21 @@ class TableServer:
                     await device.send({**self.room.snapshot(), "join": {"url": self.join_url, "qr": self.qr}})
                 elif device.kind == "player":
                     await device.send(self.room.snapshot(device.name))
+                if self.may_chat(device) and (chat := self.chats.snapshot(device.name)) != device.chat:
+                    device.chat = chat
+                    await device.send(chat)
             except Exception as error:
                 self.room.report(f"Couldn’t update {device.name or 'the big screen'}: {error}", error)
 
     async def _receive(self, device: Device, text: str) -> None:
-        log.debug("%s sent %s", device.name or device.kind or "New device", text)
         # Always answer: the phone keeps its buttons off until it hears back.
         if not device.limit.allows():
             await device.send({"t": "error", "text": "That was a lot of taps. Wait a few seconds and try again."})
             return
         try:
             message = json.loads(text)
+            private = message["t"] == "ask"  # the terminal may be on the big screen
+            log.debug("%s sent %s", device.name or device.kind or "New device", "a question for Claude" if private else text)
             handler = getattr(self, f"on_{message['t']}", None)
             if handler:
                 await handler(device, message)
@@ -226,10 +257,11 @@ class TableServer:
     def _sit(self, device: Device, seat: Seat) -> None:
         if device.kind == "player":
             self.room.connection(device.name, -1)
-        device.kind, device.name = "player", seat.name
+        device.kind, device.name, device.chat = "player", seat.name, None
         self.room.connection(seat.name, 1)
 
     def unseat(self, name: str) -> None:
+        self.chats.forget(name)
         for device in self.devices:
             if device.kind == "player" and device.name == name:
                 self.room.connection(name, -1)
@@ -276,6 +308,14 @@ class TableServer:
     async def on_leave(self, device: Device, message: dict) -> None:
         if device.kind == "player":
             self.room.remove(device.name)
+
+    async def on_ask(self, device: Device, message: dict) -> None:
+        if self.may_chat(device):
+            self.chats.ask(device.name, str(message.get("text") or ""))
+
+    async def on_stop(self, device: Device, message: dict) -> None:
+        if self.may_chat(device):
+            self.chats.stop(device.name)
 
     # ---- Claude's controls ----
 

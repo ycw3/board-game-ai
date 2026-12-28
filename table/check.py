@@ -35,7 +35,8 @@ def load_game(path: Path):
     module = types.ModuleType(f"games.{path.stem}")
     module.__file__ = str(path)
     sys.modules[module.__name__] = module  # lets games define their own dataclasses
-    exec(compile(path.read_text("utf-8"), str(path), "exec"), module.__dict__)
+    module.__source__ = path.read_text("utf-8")  # what Claude reads to answer questions about the rules
+    exec(compile(module.__source__, str(path), "exec"), module.__dict__)
     return module
 
 

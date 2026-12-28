@@ -63,6 +63,9 @@ def status(state: State) -> dict:
 | `apply(state, player, move)` | Carries out one of those moves |
 | `winners(state)` | `None` while playing, then a list of names. An empty list is a draw |
 | `status(state)` | Optional. A short public status: `{"text": ..., "fill": color, "scores": {name: number}}` |
+| `SPOILERS` | Optional. Set it to `True` if reading the file would give answers away, as in a quiz |
+
+When a player asks Claude something on their phone, Claude reads this file to explain the rules, along with what the phone shows. Clear labels on pieces, zones and moves make its answers better. With `SPOILERS`, it gets `RULES` and not the file.
 
 Only `setup` and `apply` may change `state`. When everyone acts at once, return moves for each player who hasn't acted yet.
 

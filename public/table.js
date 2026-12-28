@@ -1,3 +1,4 @@
+import { chatBox } from './chat.js'
 import { connect } from './connect.js'
 import { drawBoard, html } from './board.js'
 
@@ -17,8 +18,19 @@ addEventListener('resize', () => { if (last) render(last) })
 const send = connect({
   onOpen: () => send({ t: 'hello', role: 'table' }),
   onStatus: up => { $('offline').hidden = up },
-  onMessage: m => { if (m.t === 'view') { last = m; render(m) } },
+  onMessage: m => {
+    if (m.t === 'view') { last = m; render(m) }
+    else if (m.t === 'chat') chat.show(m)
+  },
 })
+
+// The chat sits beside the board, which shrinks to make room.
+function showChat(open) {
+  $('chat').hidden = !open
+  document.body.classList.toggle('chatting', open)
+  if (last) render(last)
+}
+const chat = chatBox(send, { open: () => showChat(true), close: () => showChat(false), isOpen: () => !$('chat').hidden })
 
 function render(m) {
   const { view, game, players, phase } = m

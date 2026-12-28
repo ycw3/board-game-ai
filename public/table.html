@@ -5,7 +5,7 @@
 <title>Game table</title><link rel="stylesheet" href="/style.css"><script src="/errors.js"></script><script type="module" src="/table.js"></script>
 </head>
 <body class="table">
-<header><h1 id="game"></h1><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><p id="log"></p></header>
+<header><h1 id="game"></h1><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><p id="log"></p><button id="chatOpen" type="button" hidden>Ask Claude</button></header>
 <div class="notice" id="notice" role="status" hidden></div>
 <main>
   <section id="lobby" hidden>
@@ -15,6 +15,12 @@
   <section id="play" hidden><svg id="board" role="img" aria-label="Game board"></svg><div class="winner" id="winner" hidden></div></section>
 </main>
 <footer><ul id="players"></ul><div class="mini" id="mini" hidden></div></footer>
+<aside id="chat" aria-label="Chat with Claude" hidden>
+  <div class="chatTop"><h2>Ask Claude</h2><button id="chatClose" class="quiet" type="button">Close</button></div>
+  <div id="chatLines"><p>Ask a question, or say what you’d like, such as “Let’s play Uno” or “Undo that”. Anyone looking at this screen can read this chat.</p></div>
+  <p id="chatDoing" role="status"></p>
+  <form id="chatForm"><textarea id="question" rows="2" maxlength="1000" enterkeyhint="send" aria-label="Message to Claude" placeholder="Ask or tell Claude"></textarea><button id="chatSend" class="main">Ask</button></form>
+</aside>
 <div class="offline" id="offline" hidden>Reconnecting to the game server…</div>
 </body>
 </html>

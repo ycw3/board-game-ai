@@ -1,3 +1,4 @@
+import { chatBox } from './chat.js'
 import { connect } from './connect.js'
 import { drawBoard, drawPiece, el, html } from './board.js'
 
@@ -15,11 +16,14 @@ const send = connect({
   onStatus: up => { $('offline').hidden = up; waiting = false; if (last) render(last) },
   onMessage(m) {
     if (m.t === 'seat') seatKey.set(m.key)
-    else if (m.t === 'unseated') { seatKey.set(null); last = null; $('choose').close(); $('seat').hidden = true; $('join').hidden = false }
+    else if (m.t === 'chat') chat.show(m)
+    else if (m.t === 'unseated') { seatKey.set(null); last = null; chat.clear(); $('choose').close(); $('seat').hidden = true; $('join').hidden = false }
     else if (m.t === 'error') { toast(m.text); waiting = false; if (last) render(last) }
     else if (m.t === 'view') { waiting = false; last = m; render(m) }
   },
 })
+
+const chat = chatBox(send, { open: () => $('chat').showModal(), close: () => $('chat').close(), isOpen: () => $('chat').open })
 
 function toast(text) {
   $('toast').textContent = text
@@ -117,6 +121,7 @@ function render(m) {
   $('seat').hidden = false
   $('me').textContent = me
   $('status').textContent = phase === 'lobby' ? 'You’re in' : phase === 'over' ? view.result : turn ? 'Your turn' : others.length ? `Waiting for ${others.join(', ')}` : ''
+  $('chatTurn').textContent = turn ? 'Your turn' : ''
   document.body.classList.toggle('turn', turn)
   if (turn && !wasTurn) try { navigator.vibrate?.(80) } catch { /* not supported */ }
   wasTurn = turn

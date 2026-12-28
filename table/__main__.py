@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import errno
 import logging
+import shutil
 import signal
 import sys
 
@@ -18,7 +19,8 @@ except ModuleNotFoundError as error:
 
 
 async def run(options: argparse.Namespace) -> None:
-    server = TableServer(port=options.port, url=options.url)
+    claude = None if options.no_chat else shutil.which("claude")
+    server = TableServer(port=options.port, url=options.url, claude=claude)
     stopping = asyncio.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError):  # Windows
@@ -28,6 +30,10 @@ async def run(options: argparse.Namespace) -> None:
         print(f"\nBig screen:  http://localhost:{server.port}/table\nPhones:      {server.join_url}")
         if not options.url and server.other_urls:
             print(f"If phones can’t connect, try: {'  '.join(server.other_urls)}")
+        if claude:
+            print("Chat:        on. Questions use your Claude Code account. Turn it off with --no-chat.")
+        elif not options.no_chat:
+            print("Chat:        off, because Claude Code isn’t installed.")
         print("\nPhones must be on the same network as this computer. Press Ctrl+C to stop; the game is saved.\n", flush=True)
         await stopping.wait()
     except TableError as error:
@@ -44,6 +50,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m table", description="Run the shared game table.")
     parser.add_argument("--port", type=int, default=3000)
     parser.add_argument("--url", help="the address to put in the QR code, if the one found is wrong")
+    parser.add_argument("--no-chat", action="store_true", help="leave out the chat boxes, which use your Claude Code account")
     parser.add_argument("--debug", action="store_true", help="also show every message from phones and from Claude")
     options = parser.parse_args()
     logging.basicConfig(format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
