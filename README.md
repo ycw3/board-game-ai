@@ -31,7 +31,7 @@ pip install -r requirements.txt
 | Checkers | 2 |
 | Connect Four | 2 |
 | Uno | 2 to 10 |
-| Catan | 2 to 4 |
+| Qatan | 2 to 4 |
 
 To stop early, tap **End game** on a player's phone. It asks first, because it ends the game for everyone. In a solo game, your phone also has an **Undo** button.
 

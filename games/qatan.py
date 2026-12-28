@@ -6,7 +6,7 @@ from math import atan2, cos, radians, sin, sqrt
 
 from table.engine import Move, Piece, State, Zone
 
-NAME = "Catan"
+NAME = "Qatan"
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
 RULES = [
