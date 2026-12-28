@@ -86,9 +86,16 @@ class Move:
 
     id: str
     label: str
-    piece: str | None = None  # the id of a piece in their hand, to make it tappable
+    piece: str | None = None  # the id of a piece they can see, to make it tappable
     fill: str | None = None  # a color swatch on the button
     data: dict[str, Any] = field(default_factory=dict)  # passed back to apply(), never sent to any device
+    target: str | list[float] | None = None  # where it lands, to be tapped: a zone's name or [x, y, width, height]
+
+    def __post_init__(self) -> None:
+        if self.target is not None and not isinstance(self.target, str):
+            self.target = list(self.target)
+            if len(self.target) != 4:
+                raise ValueError("target must be a zone's name or [x, y, width, height]")
 
 
 @dataclass

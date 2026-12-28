@@ -82,8 +82,18 @@ function used(view) {
   return [left, top, right - left, bottom - top]
 }
 
-// taps: for phones, a Map from piece id to what happens when it's tapped.
-export function drawBoard(svg, view, highlight, { crop = false, taps = new Map() } = {}) {
+// Makes a drawing work like a button, or stops it if there's no action.
+function tappable(node, action, label) {
+  node.onclick = action ?? null
+  node.onkeydown = action ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); action() } } : null
+  if (action) { node.setAttribute('role', 'button'); node.setAttribute('tabindex', 0); node.setAttribute('aria-label', label) }
+  else for (const a of ['role', 'tabindex', 'aria-label']) node.removeAttribute(a)
+  return node
+}
+
+// The last three are for phones. taps: a Map from piece id to what happens when it's tapped.
+// picked: the id of the piece being moved. targets: places to tap, as { box, label, action }.
+export function drawBoard(svg, view, highlight, { crop = false, taps = new Map(), picked = null, targets = [] } = {}) {
   svg.setAttribute('viewBox', (crop ? used(view) : [0, 0, BOARD.w, BOARD.h]).join(' '))
   const layers = (svg._layers ??= Object.fromEntries(['under', 'zones', 'items', 'over'].map(k => [k, svg.appendChild(el('g'))])))
   const pieces = (svg._pieces ??= new Map())
@@ -133,15 +143,14 @@ export function drawBoard(svg, view, highlight, { crop = false, taps = new Map()
     piece.g.style.transform = `translate(${px}px, ${py}px)`
     const tap = taps.get(p.id)
     piece.g.classList.toggle('tap', !!tap)
-    piece.g.onclick = tap ?? null
-    piece.g.onkeydown = tap ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap() } } : null
-    if (tap) { piece.g.setAttribute('role', 'button'); piece.g.setAttribute('tabindex', 0); piece.g.setAttribute('aria-label', p.label ?? p.text ?? 'piece') }
-    else for (const a of ['role', 'tabindex', 'aria-label']) piece.g.removeAttribute(a)
+    piece.g.classList.toggle('picked', p.id === picked)
+    tappable(piece.g, tap, p.label ?? p.text ?? 'piece')
     const next = last ? last.nextSibling : layers.items.firstChild
     if (next !== piece.g) layers.items.insertBefore(piece.g, next)
     last = piece.g
     if (lit.has(p.id)) over.push(ring(px, py, pw, ph))
   }
+  for (const { box: [x, y, w, h], label, action } of targets) over.push(tappable(el('rect', { class: 'target', x: x + 4, y: y + 4, width: w - 8, height: h - 8, rx: 10 }), action, label))
   layers.under.replaceChildren(...under)
   layers.zones.replaceChildren(...zones)
   layers.over.replaceChildren(...over)

@@ -32,6 +32,7 @@ function ask(message) {
   if (waiting) return
   if (!send(message)) return toast('Not connected yet. Try again in a moment.')
   waiting = true
+  picked = null
   if (last) render(last)
 }
 const button = (label, onclick, className = '', fill) => {
@@ -65,8 +66,32 @@ $('join').onsubmit = e => {
   if (!send({ t: 'join', name: $('name').value })) toast('Not connected yet. Try again in a moment.')
 }
 
-// Plays the move, or asks which one if a piece has several.
+// Plays the move, or asks which one if there are several.
 const use = (label, moves) => (moves.length === 1 ? ask({ t: 'move', id: moves[0].id }) : choose(label, moves))
+
+const nameOf = p => p.label ?? p.text ?? 'piece'
+// The id of a piece that was tapped and is waiting for the player to tap where it goes.
+let picked = null
+function tapPiece(p, moves) {
+  if (!moves.every(m => m.target)) return use(nameOf(p), moves)
+  picked = picked === p.id ? null : p.id
+  render(last)
+}
+
+// The places to light up: where the picked piece can go, and moves that need no piece at all.
+function findTargets(view) {
+  const movable = new Set(view.moves.filter(m => m.piece && m.target).map(m => m.piece))
+  if (movable.size === 1) [picked] = movable // nothing to choose between
+  else if (!movable.has(picked)) picked = null
+  const places = new Map()
+  for (const m of view.moves) {
+    const box = typeof m.target === 'string' ? view.zones[m.target]?.at : m.target
+    if (!box || (m.piece && m.piece !== picked)) continue
+    const key = box.join()
+    places.set(key, { box, moves: [...(places.get(key)?.moves ?? []), m] })
+  }
+  return [...places.values()].map(({ box, moves }) => ({ box, moves, label: moves[0].label, action: () => use(moves[0].label, moves) }))
+}
 const howMany = g => (g.max === 1 ? '1 player' : g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`)
 
 function hand(name, z, moves) {
@@ -74,8 +99,8 @@ function hand(name, z, moves) {
   for (const p of z.pieces ?? []) {
     const mine = moves.filter(m => m.piece === p.id)
     const [w, h] = p.shape === 'disc' || p.shape === 'tile' ? [88, 88] : [88, 127]
-    const label = p.label ?? p.text ?? 'piece'
-    const b = html('button', { type: 'button', className: 'held', disabled: waiting || !mine.length, onclick: () => use(label, mine) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
+    const label = nameOf(p)
+    const b = html('button', { type: 'button', className: p.id === picked ? 'held picked' : 'held', disabled: waiting || !mine.length, onclick: () => tapPiece(p, mine) }, el('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }, drawPiece(p, w, h)))
     b.setAttribute('aria-label', mine.length ? label : `${label}, can’t be played now`)
     if (last.highlight?.pieces.includes(p.id)) b.classList.add('lit')
     box.append(b)
@@ -129,19 +154,21 @@ function render(m) {
   $('infoText').textContent = view.status.text ?? ''
   $('swatch').hidden = !view.status.fill
   if (view.status.fill) $('swatch').style.background = view.status.fill
-  // Pieces on the shared board that this player can use are tapped right there. Everything else becomes a button.
+  // Pieces and places on the shared board are tapped right there. Everything else becomes a button.
+  const targets = findTargets(view)
   const onBoard = new Map()
   for (const z of Object.values(view.zones)) if (z.at) for (const p of (z.layout === 'stack' ? z.pieces?.slice(-1) : z.pieces) ?? []) {
     const mine = view.moves.filter(v => v.piece === p.id)
-    if (mine.length) onBoard.set(p.id, () => use(p.label ?? p.text ?? 'piece', mine))
+    if (mine.length) onBoard.set(p.id, () => tapPiece(p, mine))
   }
-  drawBoard($('board'), view, m.highlight, { crop: true, taps: onBoard })
-  $('log').textContent = player?.playing ? view.log.at(-1) ?? '' : 'You’re watching this one. You’ll be in the next game.'
+  drawBoard($('board'), view, m.highlight, { crop: true, taps: onBoard, picked, targets })
+  $('log').textContent = !player?.playing ? 'You’re watching this one. You’ll be in the next game.' : picked ? 'Now tap where it goes.' : view.log.at(-1) ?? ''
   const held = Object.entries(view.zones).filter(([, z]) => z.owner === me && !z.at)
   document.body.classList.toggle('holding', held.length > 0)  // keeps the board small, to leave room for the cards
   $('hands').replaceChildren(...held.map(([n, z]) => hand(n, z, view.moves)))
   const shown = new Set([...onBoard.keys(), ...held.flatMap(([, z]) => (z.pieces ?? []).map(p => p.id))])
-  const rest = view.moves.filter(v => !shown.has(v.piece))
+  const tapped = new Set(targets.flatMap(t => t.moves).map(v => v.id))
+  const rest = view.moves.filter(v => !shown.has(v.piece) && !tapped.has(v.id))
   if (phase === 'over') {
     const b = start('Play again')
     b.disabled ||= ready < game.min

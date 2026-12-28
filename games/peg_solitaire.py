@@ -24,6 +24,11 @@ def place(peg: Piece, column: int, row: int) -> None:
     peg.x, peg.y = column * SPACE + 9, row * SPACE + 9
 
 
+def hole(column: int, row: int) -> list[float]:
+    """Where a hole is on the big screen."""
+    return [LEFT + column * SPACE, TOP + row * SPACE, SPACE, SPACE]
+
+
 def board_picture() -> str:
     holes = "".join(f'<circle cx="{c + 0.5}" cy="{r + 0.5}" r="0.3" fill="#4d2b14"/>' for c, r in HOLES)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7 7"><rect width="7" height="7" rx="1.6" fill="#a8683a"/>{holes}</svg>'
@@ -48,7 +53,7 @@ def moves(state: State, player: str) -> list[Move]:
         for name, (x, y) in DIRECTIONS.items():
             over, landing = (column + x, row + y), (column + 2 * x, row + 2 * y)
             if over in pegs and landing in HOLES and landing not in pegs:
-                jumps.append(Move(f"{peg.id}:{name}", f"Jump {name}", piece=peg.id, data={"over": pegs[over].id, "to": list(landing)}))
+                jumps.append(Move(f"{peg.id}:{name}", f"Jump {name}", piece=peg.id, data={"over": pegs[over].id, "to": list(landing)}, target=hole(*landing)))
     return jumps
 
 

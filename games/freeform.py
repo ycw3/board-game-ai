@@ -28,10 +28,10 @@ def moves(state: State, player: str) -> list[Move]:
         for piece in state.zones[hand(player)].pieces:
             for name, zone in state.zones.items():
                 if zone.drop:
-                    options.append(Move(f"drop:{piece.id}:{name}", f"Put on {zone.label or name}", piece=piece.id, data={"to": name}))
+                    options.append(Move(f"drop:{piece.id}:{name}", f"Put on {zone.label or name}", piece=piece.id, data={"to": name}, target=name if zone.at else None))
         for name, zone in state.zones.items():
             if zone.take and zone.pieces:
-                options.append(Move(f"take:{name}", f"Take from {zone.label or name}", data={"from": name}))
+                options.append(Move(f"take:{name}", f"Take from {zone.label or name}", data={"from": name}, target=name if zone.at else None))
     return options
 
 

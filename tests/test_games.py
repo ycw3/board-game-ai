@@ -68,6 +68,7 @@ BROKEN = {
     "crashes: KeyError: 'oops'": variant(connect_four, apply=crash),
     "can’t be saved": after_apply(connect_four, lambda s, m: s.vars.update(seen={1, 2})),
     "Saving and reloading changes": after_apply(connect_four, lambda s, m: s.vars.update(counts={1: 2})),
+    "isn’t on the board": variant(connect_four, moves=lambda s, p: [Move(m.id, m.label, data=m.data, target="nowhere") for m in connect_four.moves(s, p)]),
     "RULES": variant(connect_four, RULES=[]),
     "winners() is missing": variant(connect_four, winners=None),
 }
@@ -111,7 +112,7 @@ def test_the_framework_never_names_a_game():
 
 
 def test_wrong_field_values_are_caught_early():
-    for make in (lambda: Zone(see="onwer"), lambda: Zone(layout="pile"), lambda: Zone(at=[1, 2]), lambda: Piece("a", shape="hex")):
+    for make in (lambda: Zone(see="onwer"), lambda: Zone(layout="pile"), lambda: Zone(at=[1, 2]), lambda: Piece("a", shape="hex"), lambda: Move("a", "a", target=[1, 2])):
         with pytest.raises(ValueError):
             make()
 

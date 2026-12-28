@@ -101,7 +101,16 @@ Put facts your rules need in `data`. It never leaves the server. Everything else
 
 ## Moves
 
-`Move(id, label)` becomes a button on the phone. Add `piece` with a piece's id to make that piece tappable instead, whether it's in the player's hand or on the shared board. If a piece has several moves, the phone asks which one. On phones, tappable pieces on the board should be at least 85 wide if the game uses about 650 of the board's width, and 170 if it uses about 1300, because the phone zooms in on the part in use. Anything in `data` comes back to `apply` and is never sent to phones.
+`Move(id, label)` becomes a button on the phone. Add `piece` with a piece's id to make that piece tappable instead, whether it's in the player's hand or on the shared board. If a piece has several moves, the phone asks which one. Anything in `data` comes back to `apply` and is never sent to phones.
+
+If a move lands somewhere on the board, set `target` to that place, so people can tap it. Use a zone's name, or `[x, y, width, height]` for a spot such as one square:
+
+- **With `piece`:** the player taps the piece, the places it can go light up, and they tap one. If only one piece can move, it's picked already.
+- **Without `piece`:** the place lights up straight away, such as a column in Connect Four.
+
+Give every move of a piece a `target`, or none of them. `games/checkers.py` and `games/connect_four.py` are examples.
+
+Phones zoom in on the part of the board in use. Anything people tap should be at least 80 wide if the game uses about 650 of the board's width, and 160 if it uses about 1300.
 
 ## Solo games
 

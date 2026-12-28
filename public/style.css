@@ -60,6 +60,8 @@ input{width:100%;min-height:54px;font-size:20px;padding:8px 14px;border-radius:1
 .phone #undo{flex:none;border-color:var(--soft);color:var(--ink);min-height:44px}
 .phone #menu{flex:none}.phone:not(.playing) section{flex:none}.phone #menu h2{font-size:18px;margin-bottom:10px}#games{display:grid;gap:8px;margin-bottom:8px}
 .phone .tap{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.phone .tap>g>:first-child{stroke:var(--sun);stroke-width:9}.phone .tap:focus-visible>g>:first-child{stroke:#fff}
+.phone .picked>g>:first-child{stroke:#fff;stroke-width:12}.held.picked{outline:4px solid #fff;outline-offset:3px}
+.ring{pointer-events:none}.target{fill:#ffcf3314;stroke:var(--sun);stroke-width:7;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.target:focus-visible{stroke:#fff}
 .phone #hands h2{font-size:18px;margin-bottom:8px}
 .hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px 8px;margin-bottom:16px}
 .held{padding:0;border:0;min-height:0;background:none;border-radius:10px}

@@ -34,6 +34,11 @@ def place(piece: Piece, row: int, column: int) -> None:
     piece.x, piece.y = column * SQUARE + 7, row * SQUARE + 7
 
 
+def square(row: int, column: int) -> list[float]:
+    """Where a square is on the big screen."""
+    return [LEFT + column * SQUARE, TOP + row * SQUARE, SQUARE, SQUARE]
+
+
 def board_picture() -> str:
     dark = "".join(f'<rect x="{c}" y="{r}" width="1" height="1"/>' for r in range(8) for c in range(8) if (r + c) % 2)
     return (
@@ -79,9 +84,9 @@ def steps_and_jumps(state: State, player: str) -> tuple[list[Move], list[Move]]:
                 near, far = (row + down, column + across), (row + 2 * down, column + 2 * across)
                 neighbor = squares.get(near)
                 if neighbor is None and on_board(near):
-                    steps.append(Move(f"{piece.id}:step {name}", f"Move {name}", piece=piece.id, data={"to": list(near)}))
+                    steps.append(Move(f"{piece.id}:step {name}", f"Move {name}", piece=piece.id, data={"to": list(near)}, target=square(*near)))
                 elif neighbor and neighbor.data["side"] != mine and on_board(far) and far not in squares:
-                    jumps.append(Move(f"{piece.id}:jump {name}", f"Jump {name}", piece=piece.id, data={"to": list(far), "over": neighbor.id}))
+                    jumps.append(Move(f"{piece.id}:jump {name}", f"Jump {name}", piece=piece.id, data={"to": list(far), "over": neighbor.id}, target=square(*far)))
     return steps, jumps
 
 

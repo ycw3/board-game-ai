@@ -24,9 +24,7 @@ def setup(state: State) -> None:
     for i, player in enumerate(state.players):
         name, fill = COLORS[i]
         discs = [Piece(f"d{i}-{n}", label=f"{name} disc", shape="disc", fill=fill, data={"by": player}) for n in range(21)]
-        state.zones[f"pile:{player}"] = Zone(
-            owner=player, label=f"{player} ({name})", layout="stack", at=[1330 if i else 90, 250, 180, 180], pieces=discs
-        )
+        state.zones[f"pile:{player}"] = Zone(pieces=discs)
     for c in range(COLUMNS):
         state.zones[column(c)] = Zone(label=str(c + 1), layout="up", slots=ROWS, fill="#0b5cad", at=[436 + c * 104, 8, 104, 606])
 
@@ -35,7 +33,7 @@ def moves(state: State, player: str) -> list[Move]:
     if state.vars["turn"] != player:
         return []
     return [
-        Move(f"drop:{c}", f"Column {c + 1}", data={"column": c})
+        Move(f"drop:{c}", f"Column {c + 1}", data={"column": c}, target=column(c))
         for c in range(COLUMNS)
         if len(state.zones[column(c)].pieces) < ROWS
     ]
@@ -55,3 +53,8 @@ def winners(state: State) -> list[str] | None:
             if all(grid.get((c + x * k, r + y * k)) == player for k in range(4)):
                 return [player]
     return [] if len(grid) == COLUMNS * ROWS else None
+
+
+def status(state: State) -> dict:
+    text = " · ".join(f"{name.capitalize()}: {player}" for (name, _), player in zip(COLORS, state.players))
+    return {"text": text, "fill": COLORS[state.players.index(state.vars["turn"])][1]}

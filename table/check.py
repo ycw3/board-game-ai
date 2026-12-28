@@ -160,6 +160,9 @@ def _bot_game(game, players, seed, max_moves, at, note):
             if not all(isinstance(m, Move) and isinstance(m.id, str) and isinstance(m.label, str) for m in moves):
                 note("Every move must be a Move with a text id and label", **at, player=player)
                 raise _Stop
+            for m in moves:
+                if isinstance(m.target, str) and not (m.target in state.zones and state.zones[m.target].at):
+                    note("A move’s target names a zone that isn’t on the board, so nobody could tap it", **at, target=m.target)
         choices = [(p, m) for p, moves in options.items() for m in moves]
         if not choices:
             note("The game gets stuck: nobody can move, but it isn’t over", **at)
