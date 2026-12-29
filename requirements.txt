@@ -1,0 +1,5 @@
+aiohttp==3.14.5   # web server and live connections
+mcp==2.4.1        # Claude Code's connection to the table
+segno==1.6.6      # QR code
+ifaddr==0.2.0     # finds this computer's Wi-Fi address
+pytest==9.2.0     # tests only
