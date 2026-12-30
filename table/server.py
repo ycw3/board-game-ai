@@ -27,6 +27,7 @@ from .address import addresses
 from .chat import Chats
 from .engine import TableError
 from .host_tools import TOOLS
+from .language import ENGLISH, closest, languages, page_words
 from .room import ROOT, Room, Seat
 
 log = logging.getLogger("table")
@@ -38,6 +39,7 @@ PAGES = {
     "/style.css": ("style.css", "text/css"),
     "/errors.js": ("errors.js", "text/javascript"),
     "/connect.js": ("connect.js", "text/javascript"),
+    "/language.js": ("language.js", "text/javascript"),
     "/board.js": ("board.js", "text/javascript"),
     "/chat.js": ("chat.js", "text/javascript"),
     "/phone.js": ("phone.js", "text/javascript"),
@@ -76,6 +78,7 @@ class Device:
         self.chat: dict | None = None  # the chat it was last sent
         self.kind: str | None = None  # "table", "player", or None before it says hello
         self.name: str | None = None
+        self.language = ENGLISH
         self.changed = asyncio.Event()
         self.limit = Limit(message_limit)
 
@@ -227,10 +230,10 @@ class TableServer:
             device.changed.clear()
             try:
                 if device.kind == "table":
-                    await device.send({**self.room.snapshot(), "join": {"url": self.join_url, "qr": self.qr}})
+                    await device.send({**self.room.snapshot(None, device.language), "join": {"url": self.join_url, "qr": self.qr}})
                 elif device.kind == "player":
-                    await device.send(self.room.snapshot(device.name))
-                if self.may_chat(device) and (chat := self.chats.snapshot(device.name)) != device.chat:
+                    await device.send(self.room.snapshot(device.name, device.language))
+                if self.may_chat(device) and (chat := self.chats.snapshot(device.name, self.room.translator(device.language))) != device.chat:
                     device.chat = chat
                     await device.send(chat)
             except Exception as error:
@@ -239,7 +242,7 @@ class TableServer:
     async def _receive(self, device: Device, text: str) -> None:
         # Always answer: the phone keeps its buttons off until it hears back.
         if not device.limit.allows():
-            await device.send({"t": "error", "text": "That was a lot of taps. Wait a few seconds and try again."})
+            await self._refuse(device, "That was a lot of taps. Wait a few seconds and try again.")
             return
         try:
             message = json.loads(text)
@@ -249,10 +252,13 @@ class TableServer:
             if handler:
                 await handler(device, message)
         except TableError as error:
-            await device.send({"t": "error", "text": str(error)})
+            await self._refuse(device, str(error))
         except Exception:
             log.exception("Couldn’t handle a message from %s", device.name or "a new device")
-            await device.send({"t": "error", "text": "Something went wrong. Try again."})
+            await self._refuse(device, "Something went wrong. Try again.")
+
+    async def _refuse(self, device: Device, text: str) -> None:
+        await device.send({"t": "error", "text": self.room.translator(device.language)(text)})
 
     def _sit(self, device: Device, seat: Seat) -> None:
         if device.kind == "player":
@@ -270,7 +276,15 @@ class TableServer:
 
     # Each message a device can send is handled by the on_... method of the same name.
 
+    async def on_language(self, device: Device, message: dict) -> None:
+        """Someone chose a language on this device. Send everything again in it."""
+        device.language = closest(message.get("language"))
+        await device.send({"t": "words", "language": device.language, "languages": languages(), "words": page_words(device.language)})
+        device.chat = None
+        device.changed.set()
+
     async def on_hello(self, device: Device, message: dict) -> None:
+        await self.on_language(device, message)
         if message.get("role") == "table":
             device.kind = "table"
             device.changed.set()
@@ -311,7 +325,7 @@ class TableServer:
 
     async def on_ask(self, device: Device, message: dict) -> None:
         if self.may_chat(device):
-            self.chats.ask(device.name, str(message.get("text") or ""))
+            self.chats.ask(device.name, str(message.get("text") or ""), device.language)
 
     async def on_stop(self, device: Device, message: dict) -> None:
         if self.may_chat(device):
@@ -338,5 +352,8 @@ class TableServer:
             log.exception("The %s tool failed", tool.name)
             return web.json_response({"error": f"{type(error).__name__}: {error}"}, status=500)
         if tool.name == "get_state":
-            answer = {"join_url": self.join_url, "big_screen": f"http://localhost:{self.port}/table", **answer}
+            in_use = sorted({d.language for d in self.devices if d.kind})
+            packs = [ENGLISH, *self.room.language_packs(self.room.game_id)]
+            about = {"in_use": in_use, "in_use_without_a_pack_for_this_game": [code for code in in_use if code not in packs]}
+            answer = {"join_url": self.join_url, "big_screen": f"http://localhost:{self.port}/table", "languages": about, **answer}
         return web.json_response(answer)

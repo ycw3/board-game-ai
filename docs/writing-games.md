@@ -119,6 +119,41 @@ Phones zoom in on the part of the board in use, and keep it small while the play
 
 Set `MIN_PLAYERS` and `MAX_PLAYERS` to 1. Return `[]` from `winners` when the player loses, which shows as "Game over", and put the details in `status`, such as "4 pegs left". The player can undo from their phone. `games/peg_solitaire.py` is a short example.
 
+## Other languages
+
+Write games in English. Everyone can choose a language on their own screen, and a language pack beside the game, `games/<id>.<language>.json`, gives the translations. It's optional, and anything it leaves out is shown in English. This one would be `games/high_card.ko.json`:
+
+```json
+{
+  "High Card": "하이 카드",
+  "On your turn, play one card.": "자기 차례에 카드를 1장 내세요.",
+  "The highest card wins. Ties share the win.": "가장 높은 카드가 이겨요. 같으면 함께 이겨요.",
+  "Deck": "카드 더미",
+  "Played": "낸 카드",
+  "Your hand": "내 카드",
+  "Play {card}": "{card} 내기",
+  "{player} plays {card}": "{player}님이 {card} 카드를 냈어요",
+  "Card {n} of {n2}": "카드 {n}/{n2}"
+}
+```
+
+The left side is the finished English exactly as the game shows it, not the Python that makes it. Blanks stand for the parts that change:
+
+| Blank | Matches |
+| --- | --- |
+| `{player}` | Someone's name. Names are never translated |
+| `{n}` | A number |
+| Anything else, such as `{card}` | Any other words, which are then looked up in the pack too |
+
+- For two of a kind, add a number: `{player2}`, `{n2}`.
+- When several entries fit, the one with the most words of its own is used, so `{player} plays {card} and picks {color}` comes before `{player} plays {card}`.
+- For a list such as "2 wood, 1 brick", add `"{one}, {rest}": "{one}, {rest}"` and an entry for each part. `games/qatan.ko.json` is an example.
+- In Korean, write both forms of an ending that depends on the word before it: `은(는)`, `이(가)`, `을(를)`, `과(와)` or `(으)로`. The right one is chosen. After a name, `님` avoids the question.
+
+To write a pack, run the check below. For a language with no pack it says so, and Claude's `check_game` tool lists every text the bots saw, with the blanks already in place. Once there's a pack, both list only what's missing. Bots don't see everything, so look through the game file for the rest. In a game with no fixed rules only the name and rules are listed.
+
+The game's wording is the link between the two files, so when you change a game's English, change its packs too.
+
 ## Checking it
 
 ```bash

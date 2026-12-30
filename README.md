@@ -62,12 +62,22 @@ python -m table --no-chat
 
 **In a terminal:** Claude Code can still host from there, and can do things the chat can't, such as change the framework. Open a second terminal in this folder, run `claude`, and approve the `table` server when asked. Claude looks for the virtual environment in `.venv`, so if yours is somewhere else, change the path in `.mcp.json`.
 
+## Languages
+
+Each phone and the big screen can use its own language, so people playing together don't have to share one. Every screen starts in the language its browser is set to, and there's a list to change it: at the bottom of the page on phones, and at the top of the big screen. English and Korean are included, and all the games that come with the table have both.
+
+- **A game with no translation is shown in English.** Tap **Ask Claude to translate it** on the big screen, or ask Claude in a terminal. Claude writes a language pack, which is a file beside the game such as `games/uno.ko.json`.
+- **Add a language:** copy `languages/ko.json`, name it after the [language's code](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes), such as `es.json`, and translate the right-hand sides. It appears in the list the next time a page is loaded. Each game needs its own pack too.
+- **Claude's own messages** are written by Claude, which is told which languages are in use. It answers questions in the language they're asked in.
+
+The terminal is always in English.
+
 ## Your games
 
 Every game is a single file in `games/` that needs nothing else but the framework:
 
 - **Add a game:** copy its file into `games/`. It appears on phones without a restart.
-- **Share or back up a game:** copy its file out, or commit just that file to any repository.
+- **Share or back up a game:** copy its file out, or commit just that file to any repository. Take its language packs too, such as `uno.ko.json`, if you want them.
 - **Check a game:** `python -m table.check games/<id>.py`
 
 A game file is Python code that runs on your computer, so only add ones you trust.
@@ -108,11 +118,12 @@ Restart the table after editing anything in `table/`. Open pages reload themselv
 | `table/engine.py` | Runs the rules and decides what each device may see. Hidden cards are never sent to the wrong phone |
 | `table/room.py` | Holds the only copy of the game: seats, undo history and saving |
 | `table/server.py` | Serves the pages and keeps a live connection to every device |
-| `table/check.py` | Has bots play a game many times to catch crashes, dead ends, lost pieces and leaked cards |
+| `table/language.py` | Translates what each device is sent, using the packs in `languages/` and `games/` |
+| `table/check.py` | Has bots play a game many times to catch crashes, dead ends, lost pieces and leaked cards, and lists what has no translation |
 | `table/host_tools.py`, `table/changes.py` | Claude's controls, one function or class each |
 | `table/chat.py` | Answers the chat boxes by running Claude Code, with a separate helper for each player and one for the host |
 | `table/bridge.py` | Connects Claude Code to those controls. They only work from this computer |
-| `games/` | One file per game. See [docs/writing-games.md](docs/writing-games.md) |
+| `games/` | One file per game, and its language packs. See [docs/writing-games.md](docs/writing-games.md) |
 | `public/` | The big-screen and phone pages. These are JavaScript, because browsers run nothing else, but they only draw what the server sends |
 
 Anyone on the same network can join the table or open the big-screen page, so use a network you trust.

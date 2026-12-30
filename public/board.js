@@ -1,4 +1,6 @@
 // Draws any game from its zones and pieces. Nothing here knows about a particular game.
+import { tr } from './language.js'
+
 const NS = 'http://www.w3.org/2000/svg'
 export const BOARD = { w: 1600, h: 650 }
 
@@ -19,7 +21,10 @@ const picture = svg => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sv
 const SIZE = { card: [150, 216], tile: [120, 120], disc: [100, 100] }
 const natural = p => SIZE[p?.shape] ?? SIZE.card
 
-const fit = (text, w, h, share) => Math.min(h * share, (w * 0.8) / Math.max(1, [...text].length * 0.68))
+// Korean, Chinese and Japanese letters are wider than others, so they need a smaller size to fit.
+const WIDE = /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7af\uff00-\uff60]/
+const wide = text => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 1 : 0.68), 0)
+const fit = (text, w, h, share) => Math.min(h * share, (w * 0.8) / Math.max(0.68, wide(text)))
 const words = (text, x, y, size, fill, weight = 700) => {
   const t = el('text', { x, y, 'font-size': size, 'font-weight': weight, fill, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
   t.textContent = text
@@ -144,7 +149,7 @@ export function drawBoard(svg, view, highlight, { crop = false, taps = new Map()
     const tap = taps.get(p.id)
     piece.g.classList.toggle('tap', !!tap)
     piece.g.classList.toggle('picked', p.id === picked)
-    tappable(piece.g, tap, p.label ?? p.text ?? 'piece')
+    tappable(piece.g, tap, p.label ?? p.text ?? tr('piece'))
     const next = last ? last.nextSibling : layers.items.firstChild
     if (next !== piece.g) layers.items.insertBefore(piece.g, next)
     last = piece.g

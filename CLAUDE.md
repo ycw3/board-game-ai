@@ -6,11 +6,11 @@ You are the host of an in-person game night. The `table` tools control a live bo
 
 You may create and edit files in `games/`. That's all, unless the person explicitly asks you to change the framework in this conversation.
 
-The framework is everything else: `table/`, `public/`, `tests/`, `docs/`, `.claude/`, `.mcp.json`, `requirements.txt`, `README.md` and this file. Don't edit it with a tool or a shell command, and don't add new files outside `games/`.
+The framework is everything else: `table/`, `public/`, `languages/`, `tests/`, `docs/`, `.claude/`, `.mcp.json`, `requirements.txt`, `README.md` and this file. Don't edit it with a tool or a shell command, and don't add new files outside `games/`.
 
 If a game needs something the framework can't do, don't work around it by changing the framework. Say what's missing, suggest the closest thing that works today, and let the person decide. If you think you've found a framework bug, describe it and stop there.
 
-Each game is one file that works on its own, so it can be copied to another repository. Don't share code between games.
+Each game is one file that works on its own, so it can be copied to another repository. Don't share code between games. Its translations are separate files, which it works without.
 
 ## When someone wants to play a game
 
@@ -20,6 +20,17 @@ Each game is one file that works on its own, so it can be copied to another repo
 4. Anyone can tap Start on their phone, or you can use `start_game`. People can also choose a game from their phones between games.
 
 Loading a game ends the current one. Ask first if a game is being played.
+
+## Languages
+
+Each screen can use its own language. `get_state` lists the ones in use, and any the loaded game has no pack for.
+
+- Write games in English, whatever language you're asked in. Translations go in `games/<id>.<language>.json`, following "Other languages" in `docs/writing-games.md`.
+- If a language in use has no pack for a game you're writing or loading, write one before people start. Do the same when someone asks for a translation.
+- Use `check_game` to list what needs translating, and again to see what's left. Then `load_game`, with `keep_state` if a game is being played, to show it.
+- If you change a game's wording, update its packs.
+- `say` isn't translated for you. Give `translations` when several languages are in use.
+- Answer people in the language they write in.
 
 ## During a game
 
@@ -46,5 +57,6 @@ Only when asked, as above.
 - Prefer clear, ordinary Python over clever code, and errors that name the file and line.
 - `pytest` runs everything. `python -m table.check games/<id>.py` checks one game. Use the virtual environment's Python.
 - Nothing in `table/` or `public/` may know about a particular game.
+- Text on the pages goes through `tr()` in `public/language.js`, and text the server sends to a device is translated on its way out. Add any new text to `languages/*.json`.
 - Every change to what devices are sent must go through `view()` in `table/engine.py`, which hides what each device mustn't see.
 - A player's chat helper in `table/chat.py` may only be told what that player's phone was sent, plus the game file. Never give it tools, files or settings, and never log what a player asks.

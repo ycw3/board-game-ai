@@ -1,0 +1,39 @@
+{
+  "Uno": "우노",
+  "Everyone starts with 7 cards. Play a card that matches the top card’s color, number or symbol.": "모두 카드 7장으로 시작해요. 맨 위 카드와 색, 숫자, 기호 중 하나가 같은 카드를 내세요.",
+  "If you can’t or don’t want to play, draw one card. You may play that card straight away or keep it.": "낼 카드가 없거나 내기 싫으면 1장을 뽑아요. 뽑은 카드는 바로 내도 되고 가지고 있어도 돼요.",
+  "+2 and wild +4 make the next player draw and lose their turn. They can’t be stacked.": "+2와 와일드 +4를 내면 다음 사람이 그만큼 뽑고 차례를 잃어요. 이어서 쌓을 수는 없어요.",
+  "You can only play a wild +4 when you have no card of the current color.": "와일드 +4는 지금 색의 카드가 손에 없을 때만 낼 수 있어요.",
+  "With two players, reverse works like skip.": "둘이서 할 때 ‘방향 바꾸기’는 ‘건너뛰기’와 같아요.",
+  "First to empty their hand wins. There’s no need to call “Uno”.": "손에 든 카드를 먼저 다 내면 이겨요. “우노”라고 외치지 않아도 돼요.",
+
+  "Deck": "카드 더미",
+  "Discard": "낸 카드",
+  "Your hand": "내 카드",
+
+  "red": "빨강",
+  "yellow": "노랑",
+  "green": "초록",
+  "blue": "파랑",
+  "red {value}": "빨강 {value}",
+  "yellow {value}": "노랑 {value}",
+  "green {value}": "초록 {value}",
+  "blue {value}": "파랑 {value}",
+  "skip": "건너뛰기",
+  "reverse": "방향 바꾸기",
+  "Wild": "와일드",
+  "a wild": "와일드",
+  "a wild +4": "와일드 +4",
+  "any color": "아무 색",
+
+  "Play {card}": "{card} 내기",
+  "Make it {color}": "{color}(으)로 바꾸기",
+  "Draw a card": "카드 뽑기",
+  "Keep it": "가지고 있기",
+
+  "{player} plays {card}": "{player}님이 {card} 카드를 냈어요",
+  "{player} plays {card} and picks {color}": "{player}님이 {card} 카드를 내고 {color}을(를) 골랐어요",
+  "{player} draws a card": "{player}님이 카드를 1장 뽑았어요",
+  "{player} draws {n} and misses a turn": "{player}님이 카드를 {n}장 뽑고 한 번 쉬어요",
+  "Color: {color}": "지금 색: {color}"
+}

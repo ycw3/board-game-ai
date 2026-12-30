@@ -1,0 +1,12 @@
+{
+  "Connect Four": "커넥트 포",
+  "Take turns dropping a disc into one of the seven columns.": "번갈아 가며 일곱 줄 중 하나에 돌을 떨어뜨려요.",
+  "First to line up four of their own discs in a row, column or diagonal wins.": "가로, 세로, 대각선으로 자기 돌 4개를 먼저 이으면 이겨요.",
+  "If the board fills up first, it’s a draw.": "그 전에 판이 가득 차면 무승부예요.",
+
+  "yellow disc": "노란 돌",
+  "red disc": "빨간 돌",
+  "Column {n}": "{n}번 줄",
+  "{player} drops a disc in column {n}": "{player}님이 {n}번 줄에 돌을 떨어뜨렸어요",
+  "Yellow: {player} · Red: {player2}": "노랑: {player} · 빨강: {player2}"
+}

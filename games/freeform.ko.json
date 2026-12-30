@@ -1,0 +1,9 @@
+{
+  "Blank table": "빈 테이블",
+  "There are no fixed rules. Claude sets up the table and runs the game.": "정해진 규칙이 없어요. Claude가 테이블을 차리고 게임을 진행해요.",
+  "Your hand": "내 카드",
+  "Put on {place}": "{place}에 놓기",
+  "Take from {place}": "{place}에서 가져오기",
+  "{player} takes from {place}": "{player}님이 {place}에서 가져갔어요",
+  "{player} puts a piece on {place}": "{player}님이 {place}에 하나 놓았어요"
+}

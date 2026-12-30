@@ -1,5 +1,6 @@
 // The chat box, shared by phones and the big screen. The server decides who has one and keeps what was said.
 import { html } from './board.js'
+import { tr } from './language.js'
 
 const $ = id => document.getElementById(id)
 
@@ -23,7 +24,7 @@ export function chatBox(send, panel) {
     shown = lines.length
     busy = !!doing
     $('chatDoing').textContent = doing ?? ''
-    $('chatSend').textContent = busy ? 'Stop' : 'Ask'
+    $('chatSend').textContent = busy ? tr('Stop') : tr('Ask')
     $('chatOpen').hidden = false
     // A dot on the button says there's an answer waiting, unless the page has only just loaded.
     if (!first && !panel.isOpen() && added.some(line => line.from !== 'you')) $('chatOpen').classList.add('unread')
@@ -52,7 +53,7 @@ export function chatBox(send, panel) {
     e.preventDefault()
     const text = $('question').value.trim()
     if (!busy && !text) return
-    if (!send(busy ? { t: 'stop' } : { t: 'ask', text })) $('chatDoing').textContent = 'Not connected. Try again in a moment.'
+    if (!send(busy ? { t: 'stop' } : { t: 'ask', text })) $('chatDoing').textContent = tr('Not connected. Try again in a moment.')
     else if (!busy) $('question').value = ''
   }
   // Enter sends. Shift and Enter starts a new line.

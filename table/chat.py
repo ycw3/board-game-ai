@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .engine import TableError
+from .language import ENGLISH, Translate, languages
 from .room import ROOT, Room
 
 HOST = None  # whose chat it is: a player's name, or HOST for the big screen
@@ -38,6 +39,7 @@ With each question you're given what their phone shows right now. That and the g
 
 How to answer:
 - In at most four short, plain sentences with no Markdown, because it's read on a small screen while others wait.
+- Answer in the language of their question, or of their phone if you can't tell. The game file is in English, but call things what their phone calls them.
 - Help with the rules, with what's happening, and with what to do next. When asked for advice, recommend one thing and say why.
 - The game file below is how this table plays, even where the usual rules differ. Go by it, but never mention code or files.
 - Positions are given as (x, y) on the board, with x going right and y going down. Never mention them. Describe a place by what is there, such as "between the wheat and the ore".
@@ -51,6 +53,7 @@ HOST_NOTES = """\
 You are answering in the chat box beside the board on the big screen. The person typing is at the host's computer, and everyone in the room can read what you write.
 
 - Reply in one to three short, plain sentences with no Markdown. Do what was asked first, then say what you did.
+- Reply in the language you were written to in.
 - Never write what is in someone's hand or in the deck. Players can ask privately in the chat on their own phones. You can't see those chats.
 - Call players by name or "they". You don't know whether someone is a he or a she.
 - You can use the table tools, and read and change files in games/. You can't run commands or change any other file. If that's needed, say it has to be done with Claude Code in a terminal.
@@ -73,6 +76,7 @@ class Chat:
     lines: list[dict] = field(default_factory=list)  # {"from": "you", "claude" or "problem", "text"}. Only ever added to
     doing: str | None = None  # what Claude is doing, or None when it isn't answering
     task: asyncio.Task | None = None
+    language: str = ENGLISH  # what the device that asked is set to
     session: str | None = None  # the host's Claude Code conversation, so it can be carried on
 
     def add(self, who: str, text: str) -> None:
@@ -92,17 +96,20 @@ class Chats:
     def chat(self, name: str | None) -> Chat:
         return self.chats.setdefault(name, Chat())
 
-    def snapshot(self, name: str | None) -> dict:
+    def snapshot(self, name: str | None, translate: Translate = str) -> dict:
+        """The chat as one device is sent it. Only the server's own words are translated, not what anyone wrote."""
         chat = self.chat(name)
-        return {"t": "chat", "lines": list(chat.lines), "doing": chat.doing}
+        lines = [{**line, "text": translate(line["text"])} if line["from"] == "problem" else line for line in chat.lines]
+        return {"t": "chat", "lines": lines, "doing": translate(chat.doing) if chat.doing else None}
 
-    def ask(self, name: str | None, question: str) -> None:
+    def ask(self, name: str | None, question: str, language: str = ENGLISH) -> None:
         chat = self.chat(name)
         question = question.strip()
         if chat.doing:
             raise TableError("Claude is still answering your last question.")
         if not question or len(question) > LONGEST:
             raise TableError(f"Questions can be up to {LONGEST} characters.")
+        chat.language = language
         chat.add("you", question)
         chat.doing = "Thinking…"
         chat.task = asyncio.create_task(self._answer(name, chat))
@@ -153,7 +160,7 @@ class Chats:
     async def _ask_helper(self, name: str, chat: Chat) -> str:
         *earlier, question = chat.lines
         talk = "\n".join(f"{'Player' if line['from'] == 'you' else 'You'}: {line['text']}" for line in earlier[-REMEMBERED:] if line["from"] != "problem")
-        prompt = f"What the phone shows now:\n{in_words(self.room.snapshot(name))}\n\n"
+        prompt = f"What the phone shows now:\n{in_words(self.room.snapshot(name, chat.language))}\n\n"
         if talk:
             prompt += f"Earlier in this chat, when the game may have looked different:\n{talk}\n\n"
         prompt += f"The player asks:\n{question['text']}"
@@ -260,7 +267,7 @@ def without_mentions(text: str) -> str:
 def in_words(seen: dict) -> str:
     """What one phone shows, as text. `seen` is exactly what the phone was sent, so it holds nothing hidden."""
     view = seen["view"]
-    about = {"player": seen["me"], "phase": seen["phase"], "game": seen["game"]["name"], "rules shown": seen["game"]["rules"]}
+    about = {"player": seen["me"], "phone's language": languages().get(seen["language"]), "phase": seen["phase"], "game": seen["game"]["name"], "rules shown": seen["game"]["rules"]}
     about["at the table"] = seen["players"]
     if seen["notice"]:
         about["message from the host"] = seen["notice"]["text"]

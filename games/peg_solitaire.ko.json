@@ -1,0 +1,16 @@
+{
+  "Peg Solitaire": "페그 솔리테어",
+  "Every hole starts with a peg except the center.": "가운데만 빼고 모든 구멍에 말이 꽂힌 채로 시작해요.",
+  "Jump a peg over its neighbor, left, right, up or down, into an empty hole. The peg you jumped over is removed.": "말로 바로 옆의 말을 왼쪽, 오른쪽, 위, 아래로 뛰어넘어 빈 구멍에 넣으세요. 뛰어넘은 말은 없어져요.",
+  "You win if you finish with one peg. It’s a perfect game if that peg is in the center.": "말이 1개만 남으면 이겨요. 그 말이 가운데에 있으면 완벽한 승리예요.",
+  "The game ends when no more jumps are possible.": "더 뛰어넘을 수 없으면 게임이 끝나요.",
+
+  "peg": "말",
+  "Jump left": "왼쪽으로 뛰어넘기",
+  "Jump right": "오른쪽으로 뛰어넘기",
+  "Jump up": "위로 뛰어넘기",
+  "Jump down": "아래로 뛰어넘기",
+  "{n} pegs left": "남은 말 {n}개",
+  "One peg left": "남은 말 1개",
+  "One peg left, in the center. Perfect!": "가운데에 말 1개만 남았어요. 완벽해요!"
+}
