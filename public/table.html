@@ -5,12 +5,12 @@
 <title>Game table</title><link rel="stylesheet" href="/style.css"><script src="/errors.js"></script><script type="module" src="/table.js"></script>
 </head>
 <body class="table">
-<header><h1 id="game"></h1><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><p id="log"></p><button id="chatOpen" type="button" hidden>Ask Claude</button></header>
+<header><h1 id="game"></h1><div class="info" id="info" hidden><i id="swatch"></i><span id="infoText"></span></div><p id="log"></p><select class="language" aria-label="Language"></select><button id="chatOpen" type="button" hidden>Ask Claude</button></header>
 <div class="notice" id="notice" role="status" hidden></div>
 <main>
   <section id="lobby" hidden>
     <div class="join"><div id="qr"></div><p>Scan to join, or open</p><p class="url" id="url"></p></div>
-    <div class="about"><h2>How we’re playing</h2><ul id="rules"></ul><p id="ready"></p></div>
+    <div class="about"><h2>How we’re playing</h2><p id="untranslated" hidden><span>This game hasn’t been translated yet, so it’s in English.</span> <button id="translate" type="button">Ask Claude to translate it</button></p><ul id="rules"></ul><p id="ready"></p></div>
   </section>
   <section id="play" hidden><svg id="board" role="img" aria-label="Game board"></svg><div class="winner" id="winner" hidden></div></section>
 </main>

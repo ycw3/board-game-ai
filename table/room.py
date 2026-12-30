@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .check import load_game, shape_problems, where
 from .engine import IllegalMove, State, TableError, legal_moves, new_game, play, public_fields, result, status, view
+from .language import ENGLISH, Translate, game_pack, languages, pack_problems, translator
 
 log = logging.getLogger("table")
 
@@ -57,7 +58,7 @@ class Room:
         self.state: State | None = None  # None until a game starts
         self.history: list[State] = []
         self.round = 0
-        self.notices: list[dict] = []  # {"text", "to"}
+        self.notices: list[dict] = []  # {"text", "to", "translations"}
         self.highlight: dict | None = None
         self.problems: list[str] = []
         self.passed: dict[str, dict] = {}  # reports of game files that passed the check, by fingerprint
@@ -266,9 +267,9 @@ class Room:
 
     @staticmethod
     def _fingerprint(path: Path) -> str:
-        """Changes if the game file changes, or the code that runs and checks games."""
-        files = [path, ROOT / "table" / "engine.py", ROOT / "table" / "check.py"]
-        return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+        """Changes if the game or its language packs change, or the code that runs and checks games."""
+        files = [path, *sorted(path.parent.glob(f"{path.stem}.*.json")), *(ROOT / "table" / f"{name}.py" for name in ("engine", "check", "language"))]
+        return hashlib.sha256(b"".join([*(f.name.encode() + f.read_bytes() for f in files), *map(str.encode, languages())])).hexdigest()
 
     async def _run_check(self, path: Path) -> dict:
         process = await asyncio.create_subprocess_exec(
@@ -301,6 +302,7 @@ class Room:
     def install(self, game_id: str) -> None:
         self.game = self.read_game(game_id)
         self.game_id = game_id
+        self._report_packs()
         self._put_away()
 
     def _put_away(self) -> None:
@@ -325,11 +327,16 @@ class Room:
             except Exception as error:
                 raise TableError(f"The new rules don’t work with the game in progress: {where(error, self._path(game_id))}") from error
             self.game = game
+            self._report_packs()
         else:
             self.install(game_id)
         log.info("Loaded %s", self.game.NAME)
         self.changed()
         return {"loaded": True, "report": report}
+
+    def _report_packs(self) -> None:
+        for problem in pack_problems(self._path(self.game_id)):
+            self.report(problem)
 
     def start(self, names: list[str] | None = None) -> None:
         if names is None and self.phase == "playing":
@@ -458,12 +465,12 @@ class Room:
             raise TableError(f"There is no drawing called “{name}”.")
         self.commit(after)
 
-    def say(self, text: str, to: str | None = None) -> None:
+    def say(self, text: str, to: str | None = None, translations: dict[str, str] | None = None) -> None:
         if to is not None and self.seat(to) is None:
             raise TableError(f"There is no player called {to}.")
         self.notices = [n for n in self.notices if n["to"] != to]
         if text:
-            self.notices.append({"text": text, "to": to})
+            self.notices.append({"text": text, "to": to, "translations": translations or {}})
         self.changed()
 
     def point_at(self, zones: list[str], pieces: list[str]) -> None:
@@ -490,24 +497,44 @@ class Room:
             for seat in self.seats
         ]
 
-    def snapshot(self, name: str | None = None) -> dict:
+    def translator(self, language: str) -> Translate:
+        """Puts English words on the table into another language, leaving people's names alone."""
+        names = [s.name for s in self.seats] + (self.state.players if self.state else [])
+        return translator(language, self._path(self.game_id), names)
+
+    def language_packs(self, game_id: str) -> list[str]:
+        """The languages a game can be shown in, besides English."""
+        return [code for code in languages() if game_pack(self._path(game_id), code).words]
+
+    def snapshot(self, name: str | None = None, language: str = ENGLISH) -> dict:
         """Everything one device needs to draw itself. `name` is None for the big screen."""
-        seen = view(self.game, self.state, name) if self.state else None
+        translate = self.translator(language)
+        seen = view(self.game, self.state, name, translate) if self.state else None
         highlight = None
         if seen and self.highlight:
             visible = {p["id"] for z in seen["zones"].values() for p in z["pieces"] or []}
             highlight = {"zones": self.highlight["zones"], "pieces": [p for p in self.highlight["pieces"] if p in visible]}
         mine = [n for n in self.notices if n["to"] is None or n["to"] == name]
+        notice = {"text": mine[-1].get("translations", {}).get(language, mine[-1]["text"]), "to": mine[-1]["to"]} if mine else None
+        menu = [{**g, "name": game_pack(self._path(g["id"]), language).words.get(g["name"], g["name"])} for g in self.menu()] if self.phase != "playing" else []
         return {
             "t": "view",
             "me": name,
             "phase": self.phase,
-            "game": {"id": self.game_id, "name": self.game.NAME, "min": self.game.MIN_PLAYERS, "max": self.game.MAX_PLAYERS, "rules": self.game.RULES},
-            "menu": self.menu() if self.phase != "playing" else [],
+            "language": language,
+            "translated": language == ENGLISH or language in self.language_packs(self.game_id),
+            "game": {
+                "id": self.game_id,
+                "name": translate(self.game.NAME),
+                "min": self.game.MIN_PLAYERS,
+                "max": self.game.MAX_PLAYERS,
+                "rules": [translate(rule) for rule in self.game.RULES],
+            },
+            "menu": menu,
             "canUndo": self.can_undo_alone(name),
             "canEnd": self.can_end(name),
             "players": self.roster(),
-            "notice": mine[-1] if mine else None,
+            "notice": notice,
             "highlight": highlight,
             "view": seen,
         }

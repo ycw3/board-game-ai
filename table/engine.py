@@ -11,6 +11,8 @@ import random
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from .language import Translate, in_drawing
+
 LOG_LINES = 20
 
 
@@ -203,32 +205,40 @@ def status(game, state: State) -> dict:
     return (game.status(state) if hasattr(game, "status") else None) or {}
 
 
-def public_fields(thing: Any) -> dict:
+def public_fields(thing: Any, translate: Translate = str) -> dict:
     """The fields of a Piece, Zone or Move that devices may see. `data` stays on the server."""
-    return {k: v for k, v in vars(thing).items() if k not in ("data", "pieces") and v is not None}
+    fields = {k: v for k, v in vars(thing).items() if k not in ("data", "pieces") and v is not None}
+    for name in ("label", "text", "sub"):
+        if name in fields:
+            fields[name] = translate(fields[name])
+    if "svg" in fields:
+        fields["svg"] = in_drawing(fields["svg"], translate)
+    return fields
 
 
-def view(game, state: State, player: str | None = None) -> dict:
+def view(game, state: State, player: str | None = None, translate: Translate = str) -> dict:
     """What one device may know. `player` is None for the big screen.
 
     Hidden zones become a count only. Not even ids are sent, so nobody can follow a
-    card through a shuffle.
+    card through a shuffle. `translate` puts the words in the device's language, and is
+    only given what the device may see. Without it they stay in English.
     """
     zones = {}
     for name, zone in state.zones.items():
         pieces = None
         if zone.visible_to(player):
             shown = zone.pieces[-3:] if zone.layout == "stack" else zone.pieces
-            pieces = [public_fields(p) for p in shown]
-        zones[name] = {**public_fields(zone), "count": len(zone.pieces), "pieces": pieces}
+            pieces = [public_fields(p, translate) for p in shown]
+        zones[name] = {**public_fields(zone, translate), "count": len(zone.pieces), "pieces": pieces}
     moves = {p: legal_moves(game, state, p) for p in state.players}
     winners = result(game, state)
+    line = status(game, state)
     return {
         "zones": zones,
-        "art": state.art,
-        "log": state.log[-6:],
-        "status": status(game, state),
-        "result": None if winners is None else result_text(state, winners),
+        "art": {name: {**drawing, "svg": in_drawing(drawing["svg"], translate)} for name, drawing in state.art.items()},
+        "log": [translate(text) for text in state.log[-6:]],
+        "status": {**line, "text": translate(line["text"])} if line.get("text") else line,
+        "result": None if winners is None else translate(result_text(state, winners)),
         "waitingFor": [p for p in state.players if moves[p]],
-        "moves": [public_fields(m) for m in moves.get(player, [])],
+        "moves": [public_fields(m, translate) for m in moves.get(player, [])],
     }

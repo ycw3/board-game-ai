@@ -1,0 +1,38 @@
+{
+  "Scoundrel": "스카운드럴",
+  "You start with 20 health, which is also the most you can have. Survive the whole dungeon to win.": "체력 20으로 시작하고, 체력은 20을 넘을 수 없어요. 던전 끝까지 살아남으면 이겨요.",
+  "Each room has 4 cards. Deal with 3 of them, one at a time. The fourth stays for the next room.": "방마다 카드가 4장 있어요. 그중 3장을 하나씩 처리하세요. 남은 1장은 다음 방에서 다시 나와요.",
+  "Monsters are spades and clubs, worth 2 to 14. Fight bare-handed and lose that much health, or use your weapon and lose only the difference.": "스페이드와 클로버는 2부터 14까지의 몬스터예요. 맨손으로 싸우면 그 숫자만큼 체력을 잃고, 무기를 쓰면 무기와의 차이만큼만 잃어요.",
+  "Weapons are diamonds. Taking one replaces the weapon you have.": "다이아몬드는 무기예요. 새 무기를 들면 가지고 있던 무기는 버려요.",
+  "After a weapon kills a monster, it only works on monsters weaker than that one.": "무기로 몬스터를 잡고 나면, 그 무기는 방금 잡은 것보다 약한 몬스터에게만 통해요.",
+  "Potions are hearts and restore health. Only the first potion in each room works.": "하트는 체력을 채워 주는 물약이에요. 방마다 첫 번째 물약만 효과가 있어요.",
+  "You can run from a room before dealing with any of it, but not from two rooms in a row. Its cards go to the bottom of the dungeon.": "아직 아무 카드도 처리하지 않았다면 방에서 도망칠 수 있어요. 하지만 두 방 연달아 도망칠 수는 없어요. 도망친 방의 카드는 던전 맨 아래로 가요.",
+  "If you survive, your score is your health, plus your last card if it was a potion that left you on 20. If you die, it’s minus the value of every monster left.": "살아남으면 남은 체력이 점수예요. 마지막 카드가 물약이고 체력이 20이 됐다면 그 물약의 숫자도 더해요. 죽으면 남은 몬스터의 숫자를 모두 더한 만큼 마이너스예요.",
+
+  "Dungeon": "던전",
+  "Room": "방",
+  "Discard": "버린 카드",
+  "Weapon": "무기",
+  "Killed with it": "이 무기로 잡은 몬스터",
+
+  "monster {card}": "몬스터 {card}",
+  "weapon {card}": "무기 {card}",
+  "potion {card}": "물약 {card}",
+
+  "Use your weapon (lose {n})": "무기로 싸우기 (체력 {n} 잃음)",
+  "Fight bare-handed (lose {n})": "맨손으로 싸우기 (체력 {n} 잃음)",
+  "Take weapon {n}": "무기 {n} 들기",
+  "Drink (gain {n})": "마시기 (체력 {n} 얻음)",
+  "Run from this room": "이 방에서 도망치기",
+
+  "{player} runs away": "{player}님이 도망쳤어요",
+  "{player} kills monster {n} with a weapon and loses {n2} health": "{player}님이 무기로 몬스터 {n}을(를) 잡고 체력을 {n2} 잃었어요",
+  "{player} kills monster {n} bare-handed and loses {n2} health": "{player}님이 맨손으로 몬스터 {n}을(를) 잡고 체력을 {n2} 잃었어요",
+  "{player} takes weapon {n}": "{player}님이 무기 {n}을(를) 들었어요",
+  "{player} drinks a potion and gains {n} health": "{player}님이 물약을 마시고 체력을 {n} 얻었어요",
+
+  "Health {n} of {n2}": "체력 {n}/{n2}",
+  "Health {n} of {n2} · Weapon works below {n3}": "체력 {n}/{n2} · 무기는 {n3}보다 약한 몬스터에게만 통해요",
+  "You survived. Score: {n}": "살아남았어요! 점수: {n}",
+  "You died. Score: {n}": "죽었어요. 점수: {n}"
+}

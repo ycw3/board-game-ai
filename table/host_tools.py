@@ -15,6 +15,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from .changes import Change
+from .check import describe_pack
 from .engine import TableError, legal_moves
 from .room import Room
 
@@ -55,15 +56,16 @@ def get_state(room: Room, reveal: Annotated[list[str], Field(description='names 
 
 @tool
 def list_games(room: Room):
-    """List the games that are ready to load, from the games folder."""
-    return {"games": room.games(), "loaded": room.game_id}
+    """List the games that are ready to load, from the games folder, and the languages each has besides English."""
+    return {"games": {game: room.language_packs(game) for game in room.games()}, "loaded": room.game_id}
 
 
 @tool
 async def check_game(room: Room, id: str):
     """Have bots play games/<id>.py many times to find crashes, dead ends, lost pieces and leaked secrets.
 
-    It can't tell whether the rules are the right ones.
+    It can't tell whether the rules are the right ones. For each language it also lists the
+    English that has no translation yet, ready to use in the game's language pack.
     """
     return await room.check(id)
 
@@ -72,9 +74,12 @@ async def check_game(room: Room, id: str):
 async def load_game(room: Room, id: str, keep_state: bool = False):
     """Check games/<id>.py and put it on the table, ready to start. This ends any game being played.
 
-    With keep_state it swaps in edited rules for the current game and keeps everyone's cards.
+    With keep_state it swaps in edited rules or language packs for the current game and
+    keeps everyone's cards.
     """
-    return await room.load(id, keep_state)
+    answer = await room.load(id, keep_state)
+    packs = {code: "; ".join([describe_pack(about), *about["problems"]]) for code, about in answer["report"].get("languages", {}).items()}
+    return {**answer, "report": {**answer["report"], "languages": packs}}
 
 
 @tool
@@ -125,12 +130,14 @@ def say(
     room: Room,
     text: Annotated[str, Field(max_length=600)],
     to: Annotated[str | None, Field(description="a player's name")] = None,
+    translations: Annotated[dict[str, Annotated[str, Field(max_length=600)]], Field(description='the same message for screens in other languages, such as {"ko": "..."}')] = {},
 ):
     """Show a message on the big screen and every phone, or on one player's phone only.
 
-    It stays until replaced. Send empty text to clear it.
+    It stays until replaced. Send empty text to clear it. Messages aren't translated for
+    you, so if get_state shows several languages in use, give each one.
     """
-    room.say(text, to)
+    room.say(text, to, translations)
     return {"shown": bool(text)}
 
 
